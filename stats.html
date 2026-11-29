@@ -5094,6 +5094,173 @@ function fsRulesHTML(){const R=window.FS_RULES;if(!R)fsRulesLoad();
 Object.assign(ACT,{fsrCopy:()=>{const R=window.FS_RULES;if(!R)return;return copyText(R.txt).then(()=>toast('Copied: paste it in Firebase → Firestore → Rules, then Publish'),()=>toast('Copy failed: open “Show them” and copy by hand','err'))}});
 {const v0=VIEWS.updates;VIEWS.updates=function(){let h=v0.apply(this,arguments);try{const k='</p></div></div>';const i=h.startsWith('<div class="pagehead">')?h.indexOf(k):-1;const c=fsRulesHTML();h=i>=0?h.slice(0,i+k.length)+c+h.slice(i+k.length):c+h}catch(e){console.error(e)}return h}}
 
+/* =====================================================================
+   FRAME RATES AND GUESTS (game 1.25.2, Joe Nov 27: "keep track of everyone's device and frame rate ... a metric for per
+   player and a avrage chart that shows which screen is struggling the most ... i want guests to be shown as players too")
+   - perf/{install}_{version}: each phone measures every screen once per version, for up to a minute: the average frames a
+     second (a), the slowest second (m) and how long it watched (t). With it, the phone (model, Android, chip, memory...).
+   - Stats → Frame rates: every screen, the struggling ones first; the slowest phones; every phone (open one).
+   - A profile: their phone and each screen's frame rate.
+   - Players → Guests: every install that played in the last 35 days without an account, as Guest ####.
+   Read only when one of these is opened (the newest 1,500 phones), so opening the Command Center costs nothing more.
+   ===================================================================== */
+S.fps={rows:null,loading:false,err:null,v:'',allS:false,allP:false};
+const FPS_LIM=1500;
+function fpsLoad(force){const F=S.fps;if(F.loading||(F.rows&&!force)||(F.err&&!force))return;F.loading=true;F.err=null;
+  DB.query('perf',{order:['up','desc'],limit:FPS_LIM}).then(r=>{F.rows=r.map(x=>Object.assign({},x.data||{},{id:x.id}));F.more=r.length>=FPS_LIM},e=>{console.warn('[cc] perf',e);F.err=e;F.rows=null}).then(()=>{F.loading=false;soonRender()})}
+function fpsState(){const F=S.fps;if(F.err){const no=/permission|insufficient/i.test(String(F.err.code||F.err.message||F.err));
+    return '<div class="card errc"><b>Couldn\'t load frame rates</b><p class="sub">'+(no?'Firestore did not let the Command Center read them. Publish the new rules (Game updates → Firestore rules), then reload.':esc(fsErr(F.err)))+'</p></div>'}
+  if(!F.rows){fpsLoad();return '<div class="load">Loading frame rates…</div>'}return ''}
+// screen names
+const FPS_TAB={galaxy:'Galaxy',foundry:'Foundry',mothership:'Mothership',research:'Research',upgrades:'Upgrades'};
+const FPS_SAL={hub:'Salvage Bay',menu:'Salvage · Choose Mode',main:'Salvage · start',end:'Salvage · run over',deb:'Salvage · debrief',salvage:'Salvage run',quick:'Quick Salvage run',surv:'Survival run',exp:'Expedition run',walk:'Salvage · walk',hint:'Salvage · tutorial run'};
+const FPS_GAL={system:'Galaxy · system',map:'Galaxy · map',gal:'Galaxy · whole galaxy',org:'Galaxy · organize'};
+function fpsCap(s){s=String(s||'').replace(/[_-]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');return s.charAt(0).toUpperCase()+s.slice(1)}
+function fpsName(k){k=String(k||'');const i=k.indexOf(':'),p=k.slice(0,i),n=k.slice(i+1);
+  if(p==='t')return {n:FPS_TAB[n]||fpsCap(n),w:'tab'};if(p==='g')return {n:FPS_GAL[n]||'Galaxy · '+n,w:'galaxy'};
+  if(p==='sal')return {n:FPS_SAL[n]||'Salvage · '+n,w:'salvage'};if(p==='m')return {n:fpsCap(n),w:'menu'};return {n:k,w:''}}
+function fpsCol(a){return a<30?'var(--rd)':a<45?'var(--yl)':'var(--gn)'}
+function fpsT(u){return +u||0}
+function fpsOver(d){let at=0,tt=0,lo=Infinity,n=0;const s=d&&d.s||{};for(const k in s){const o=s[k]||{},t=Math.max(1,+o.t||1);at+=(+o.a||0)*t;tt+=t;lo=Math.min(lo,+o.m||0);n++}return {a:tt?at/tt:0,m:n?lo:0,n}}
+function fpsDev(d){const v=d&&d.dev||{};return v}
+function fpsModel(d){const v=fpsDev(d);return v.md&&v.md!=='?'?String(v.md):'Unknown phone'}
+// guests: Guest #### (four digits from the install id, the same every time)
+function gstNo(iid){let h=7;for(const c of String(iid||''))h=(h*31+c.charCodeAt(0))>>>0;return String(h%10000).padStart(4,'0')}
+function gstName(iid){return 'Guest '+gstNo(iid)}
+// who a phone belongs to: a loaded save's name, else Guest ####
+function fpsSaves(){const by={};(S.pl||[]).forEach(x=>{if(x.iid)by[x.iid]=x});return by}
+function fpsWho(d,sv){sv=sv||fpsSaves();const x=sv[d.iid];if(x)d=Object.assign({},d,{uid:x.uid});if(x&&(x.name||x.cs))return {t:x.name||x.cs,cs:!x.name};return {t:(d.acct?'Player ':'Guest ')+gstNo(d.iid),cs:true}}
+function fpsVers(){const vs={};(S.fps.rows||[]).forEach(d=>{if(d.v)vs[d.v]=(vs[d.v]||0)+1});return Object.keys(vs).sort((a,b)=>verLt(a,b)?1:verLt(b,a)?-1:0).map(v=>[v,vs[v]])}
+function fpsRows(){const F=S.fps,vs=fpsVers();if(!F.v||!vs.some(x=>x[0]===F.v))F.v=vs.length?vs[0][0]:'';return (F.rows||[]).filter(d=>d.v===F.v&&d.s)}
+// every screen across phones: average of averages, average of slowest seconds, the very slowest second
+function fpsScreens(L){const by={};for(const d of L){for(const k in d.s){const o=d.s[k]||{};const b=by[k]||(by[k]={k,n:0,a:0,m:0,lo:Infinity,slow:0,t:0});b.n++;b.a+=+o.a||0;b.m+=+o.m||0;b.lo=Math.min(b.lo,+o.m||0);b.t+=+o.t||0;if((+o.a||0)<30)b.slow++}}
+  return Object.values(by).map(b=>Object.assign(b,{a:b.a/b.n,m:b.m/b.n,lo:isFinite(b.lo)?b.lo:0})).sort((x,y)=>x.a-y.a)}
+function fpsBar(a,m,top){const w=x=>Math.max(0,Math.min(100,x/top*100)).toFixed(1);return '<div class="fpsBar" role="img" aria-label="Average '+a.toFixed(0)+', slowest '+m.toFixed(0)+' frames a second"><span class="fpsA" style="width:'+w(a)+'%;--c:'+fpsCol(a)+'"></span><span class="fpsM" style="width:'+w(m)+'%"></span>'+(top>60?'<i class="fps60" style="left:'+w(60)+'%"></i>':'')+'</div>'}
+
+/* ---------- Stats → Frame rates ---------- */
+SEC.stats.pages.push(['fps','Frame rates','bolt']);PAGE.fps={sec:'stats',n:'Frame rates',ic:'bolt'};NEEDS.fps=['pl','plays'];
+VIEWS.fps=()=>{let h=head('Frame rates','How smoothly each screen runs on players\' phones. Every phone measures each screen once per version, for up to a minute: the average frames a second and the slowest second. Game 1.25.2 and newer; players who turned off anonymous stats aren\'t counted.','<button class="btn sm sec" data-act="fpsReload"'+(S.fps.loading?' disabled':'')+'>'+ic('refresh')+'<span>Refresh</span></button>');
+  const st=fpsState();if(st)return h+st;const F=S.fps,vs=fpsVers();if(!vs.length)return h+'<div class="card empty">No frame rates yet. Phones send them from game 1.25.2, a minute or so after a screen is first opened.</div>';
+  const L=fpsRows(),S2=fpsScreens(L);
+  h+='<div class="fpsTop"><div class="seg" role="group" aria-label="Version">'+vs.slice(0,6).map(x=>'<button data-act="fpsV" data-v="'+esc(x[0])+'" aria-pressed="'+(x[0]===F.v)+'">v'+esc(x[0])+' <small>'+nf(x[1])+'</small></button>').join('')+'</div>'+(F.more?'<span class="sub">The newest '+nf(FPS_LIM)+' phones</span>':'')+'</div>';
+  const O=L.map(fpsOver),avg=O.length?O.reduce((s,o)=>s+o.a,0)/O.length:0,slowP=O.filter(o=>o.a<30).length,hz=L.filter(d=>(+d.hz||0)>=90).length;
+  h+='<div class="tiles">'+tile('Phones',nf(L.length),'measured on v'+esc(F.v))+tile('Average',avg?avg.toFixed(0)+' fps':'—','across every screen, per phone')+tile('Struggling phones',nf(slowP),'average under 30 fps')+tile('High refresh',nf(hz),'phones that reached 90 fps or more')
+    +tile('Slowest screen',S2.length?esc(fpsName(S2[0].k).n):'—',S2.length?S2[0].a.toFixed(0)+' fps on average':'')+'</div>';
+  // the screens
+  const top=Math.max(60,Math.min(144,Math.ceil(Math.max(0,...S2.map(b=>b.a))/10)*10));const SS=F.allS?S2:S2.slice(0,20);
+  h+='<div class="card"><div class="ph"><div><h2>Screens, the struggling ones first</h2><div class="sub">Bar: the average frames a second across phones. Dark part: the average slowest second. Red under 30, yellow under 45.'+(top>60?' The line marks 60.':'')+'</div></div></div>'
+    +'<div class="fpsL">'+SS.map(b=>{const N=fpsName(b.k);return '<div class="fpsR"><div class="fpsN"><b>'+esc(N.n)+'</b><small>'+esc(N.w)+' · '+nf(b.n)+' phone'+(b.n>1?'s':'')+(b.slow?' · <span class="fpsBad">'+nf(b.slow)+' under 30</span>':'')+'</small></div>'+fpsBar(b.a,b.m,top)
+      +'<div class="fpsV"><b style="color:'+fpsCol(b.a)+'">'+b.a.toFixed(0)+'</b><small>low '+b.m.toFixed(0)+(b.lo<b.m-1?' · worst '+b.lo.toFixed(0):'')+'</small></div></div>'}).join('')+'</div>'
+    +(S2.length>20?'<div style="text-align:center;margin-top:10px"><button class="btn sm sec" data-act="fpsAllS">'+(F.allS?'Show the 20 slowest':'Show all '+S2.length+' screens')+'</button></div>':'')+'</div>';
+  // the slowest phones, by model
+  const M={};L.forEach((d,i)=>{const k=fpsModel(d)+'|'+(fpsDev(d).gpu||'');const g=M[k]||(M[k]={md:fpsModel(d),gpu:fpsDev(d).gpu||'',os:fpsDev(d).os||'',n:0,a:0,lo:Infinity,sc:{}});g.n++;g.a+=O[i].a;g.lo=Math.min(g.lo,O[i].m);
+    for(const s in d.s){const o=d.s[s];const c=g.sc[s]||(g.sc[s]={a:0,n:0});c.a+=+o.a||0;c.n++}});
+  const MM=Object.values(M).map(g=>{g.a/=g.n;let w=null;for(const s in g.sc){const x=g.sc[s].a/g.sc[s].n;if(!w||x<w.a)w={k:s,a:x}}g.w=w;return g}).sort((x,y)=>x.a-y.a).slice(0,12);
+  const topM=Math.max(60,Math.min(144,Math.ceil(Math.max(0,...MM.map(g=>g.a))/10)*10));
+  h+='<div class="card"><div class="ph"><div><h2>The slowest phones</h2><div class="sub">By model and graphics chip, slowest first, with the screen that struggles most on it. Bar: the average across screens; dark part: the slowest second.</div></div></div><div class="fpsL">'
+    +MM.map(g=>'<div class="fpsR"><div class="fpsN"><b>'+esc(g.md)+'</b><small>'+esc([g.os,g.gpu].filter(Boolean).join(' · '))+'</small><small>'+nf(g.n)+' phone'+(g.n>1?'s':'')+(g.w?' · worst: '+esc(fpsName(g.w.k).n)+' ('+g.w.a.toFixed(0)+')':'')+'</small></div>'+fpsBar(g.a,isFinite(g.lo)?g.lo:0,topM)
+      +'<div class="fpsV"><b style="color:'+fpsCol(g.a)+'">'+g.a.toFixed(0)+'</b><small>low '+(isFinite(g.lo)?g.lo.toFixed(0):'—')+'</small></div></div>').join('')+'</div></div>';
+  // every phone
+  const sv=fpsSaves();const P=L.map((d,i)=>({d:sv[d.iid]?Object.assign({},d,{uid:sv[d.iid].uid}):d,o:O[i]})).sort((x,y)=>x.o.a-y.o.a);const PP=F.allP?P:P.slice(0,25);
+  h+='<div class="card"><div class="ph"><div><h2>Every phone</h2><div class="sub">Each player\'s phone, slowest first. Open one for every screen. A phone shows its player\'s name when their cloud save is among the players loaded in Players.</div></div></div><div class="fpsP">'
+    +PP.map(x=>{const d=x.d,W=fpsWho(d,sv),dv=fpsDev(d);const act=d.uid?'data-act="profOpen" data-v="'+esc(d.uid)+'"':'data-act="gstOpen" data-v="'+esc(d.iid)+'"';
+      return '<button class="plrow p3Row" '+act+'>'+p3Av(d.uid||d.iid,W.t)+'<span class="p3Rt"><span class="pln"><b>'+(W.cs?'<span class="cs">'+esc(W.t)+'</span>':esc(W.t))+'</b>'+(d.acct?' <span class="chip p3Mu">Account</span>':'')+'</span>'
+        +'<span class="plm"><b style="color:'+fpsCol(x.o.a)+'">'+x.o.a.toFixed(0)+' fps</b> · low '+x.o.m.toFixed(0)+' · '+esc(fpsModel(d))+(dv.mem?' · '+dv.mem+' GB':'')+' · '+nf(x.o.n)+' screens · '+esc(d.up?rel(fpsT(d.up)):'—')+'</span></span></button>'}).join('')+'</div>'
+    +(P.length>25?'<div style="text-align:center;margin-top:10px"><button class="btn sm sec" data-act="fpsAllP">'+(F.allP?'Show the 25 slowest':'Show all '+nf(P.length)+' phones')+'</button></div>':'')+'</div>';
+  return h};
+Object.assign(ACT,{fpsReload:()=>{fpsLoad(true);render()},fpsV:el=>{S.fps.v=el.dataset.v;render()},fpsAllS:()=>{S.fps.allS=!S.fps.allS;render()},fpsAllP:()=>{S.fps.allP=!S.fps.allP;render()}});
+
+/* ---------- one phone: its device and every screen ---------- */
+function fpsPhoneHTML(docs){if(!docs||!docs.length)return '';const d=docs[0],v=fpsDev(d),o=fpsOver(d);
+  const kv=[['Phone',esc(fpsModel(d))],['System',esc(v.os||'—')],['Graphics',esc(v.gpu||'—')],['Processor',v.cores?v.cores+' cores':'—'],['Memory',v.mem?v.mem+' GB or more':'—'],['Screen',v.w?v.w+' × '+v.h+' at '+(v.dpr||1)+'×':'—'],['Refresh',d.hz?'reached '+d.hz+' fps':'—'],['Chrome',v.br||'—'],['App or browser',v.app?'The app':'A browser']];
+  const L=Object.keys(d.s||{}).map(k=>Object.assign({k},d.s[k])).sort((x,y)=>(+x.a||0)-(+y.a||0));const top=Math.max(60,Math.min(144,Math.ceil(Math.max(0,...L.map(x=>+x.a||0))/10)*10));
+  let h='<div class="fpsDev">'+kv.map(x=>pRow(x[0],x[1])).join('')+'</div>';
+  h+='<p class="sub" style="margin:10px 0 4px">v'+esc(d.v||'?')+' · '+L.length+' screen'+(L.length===1?'':'s')+' measured · '+(o.a?o.a.toFixed(0)+' fps on average':'')+' · sent '+esc(d.up?rel(fpsT(d.up)):'—')+'</p>';
+  h+='<div class="fpsL sm">'+L.map(x=>{const N=fpsName(x.k);return '<div class="fpsR"><div class="fpsN"><b>'+esc(N.n)+'</b><small>'+esc(N.w)+' · watched '+(+x.t||0)+' s</small></div>'+fpsBar(+x.a||0,+x.m||0,top)+'<div class="fpsV"><b style="color:'+fpsCol(+x.a||0)+'">'+(+x.a||0).toFixed(0)+'</b><small>low '+(+x.m||0).toFixed(0)+'</small></div></div>'}).join('')+'</div>';
+  if(docs.length>1)h+='<p class="sub" style="margin:10px 0 0">Earlier versions: '+docs.slice(1,6).map(x=>'v'+esc(x.v)+' '+fpsOver(x).a.toFixed(0)+' fps'+(fpsModel(x)!==fpsModel(d)?' ('+esc(fpsModel(x))+')':'')).join(' · ')+'</p>';
+  return h}
+function fpsFold(docs,loading){const d=docs&&docs[0];const dig=loading?'Loading…':d?esc(fpsModel(d))+' · <span style="color:'+fpsCol(fpsOver(d).a)+'">'+fpsOver(d).a.toFixed(0)+' fps</span>':'No frame rates yet';
+  const body=loading?'<div class="load">Loading…</div>':d?fpsPhoneHTML(docs):'<p class="sub" style="margin:0">Nothing yet. Their phone sends frame rates from game 1.25.2, once they\'ve opened a screen for a few seconds (unless they turned off anonymous stats).</p>';
+  return p3Fold('fps','bolt','Phone & frame rates',dig,body,false)}
+function fpsSort(a){return a.sort((x,y)=>fpsT(y.up)-fpsT(x.up))}
+// a profile: their phone, by the install id their save keeps (the reports carry no account id)
+{const f0=profFetch;profFetch=async function(uid){const r=await f0.apply(this,arguments);try{const P=S.prof;if(!P||P.uid!==uid)return r;P.fpsL=true;
+    const iid=P.g&&P.g.pf&&P.g.pf.iid;const q=iid?[DB.query('perf',{where:[['iid','==',String(iid)]],limit:20}).catch(()=>[])]:[];
+    const rs=await Promise.all(q);const by={};rs.forEach(a=>a.forEach(x=>{by[x.id]=Object.assign({},x.data||{},{id:x.id})}));
+    if(S.prof&&S.prof.uid===uid){S.prof.fps=fpsSort(Object.values(by));S.prof.fpsL=false;render()}}catch(e){console.error(e)}return r}}
+{const h0=p3ProfHTML;p3ProfHTML=function(){const P=S.prof;if(P&&P.gst)return gstProfHTML(P);let h=h0.apply(this,arguments);if(!P||P.loading||!P.g)return h;try{const f=fpsFold(P.fps,P.fpsL!==false&&!P.fps);
+    h=h.indexOf('<details class="p3F" data-k="ops"')>=0?h.replace('<details class="p3F" data-k="ops"',f+'<details class="p3F" data-k="ops"'):h.replace(/<\/div>$/,f+'</div>')}catch(e){console.error(e)}return h}}
+
+/* ---------- Players → Guests ---------- */
+// every install in the play check-ins (35 days) and the frame rates, with what's known about it
+function gstAll(){const I={};
+  for(const p of S.plays||[]){if(!p||!p.iid||!p.day)continue;const o=I[p.iid]||(I[p.iid]={iid:p.iid,d0:p.d0||p.day,last:'',days:0,min:0,sess:0,lv:0,sys:0,tot:0,v:'',acct:false});
+    o.days++;o.min+=+p.min||0;o.sess+=+p.sess||0;o.lv=Math.max(o.lv,+p.lv||0);o.sys=Math.max(o.sys,+p.sys||0);o.tot=Math.max(o.tot,+p.tot||0);if(p.acct)o.acct=true;if(p.d0&&p.d0<o.d0)o.d0=p.d0;if(p.day>o.last){o.last=p.day;o.v=p.v||o.v}}
+  const fp={};for(const d of S.fps.rows||[]){if(!d.iid)continue;(fp[d.iid]||(fp[d.iid]=[])).push(d);if(!I[d.iid])I[d.iid]={iid:d.iid,d0:'',last:'',days:0,min:0,sess:0,lv:0,sys:0,tot:0,v:d.v||'',acct:!!d.acct,fpsOnly:true}}
+  const sv={};(S.pl||[]).forEach(x=>{if(x.iid)sv[x.iid]=x.uid});
+  for(const k in I){const o=I[k];o.fps=fpsSort(fp[k]||[]);const d=o.fps[0];if(d&&d.acct)o.acct=true;if(sv[k])o.uid=sv[k]}
+  return I}
+function gstList(){return Object.values(gstAll()).filter(o=>!o.acct).sort((a,b)=>(b.last||'').localeCompare(a.last||'')||b.min-a.min)}
+function gstRows(){if(!S.loaded.plays)return '<div class="load">Loading…</div>';fpsLoad();const L=gstList(),q=(S.plQ||'').trim().toLowerCase();
+  const LL=q?L.filter(o=>gstName(o.iid).toLowerCase().indexOf(q)>=0||o.iid.toLowerCase().indexOf(q)===0||(o.uid||'').toLowerCase().indexOf(q)===0):L;
+  if(!LL.length)return '<div class="empty sm">'+(q?'No guest matches.':'No guests in the last 35 days.')+'</div>';const cur=S.prof&&S.prof.gst;
+  return '<div class="note" style="margin:0 0 8px">Everyone who played in the last 35 days without an account (email or Google). “Save” means their cloud save is among the players loaded here.</div>'
+    +LL.slice(0,S.gstAll?LL.length:60).map(o=>{const d=o.fps[0],ov=d?fpsOver(d):null;
+      return '<button class="plrow p3Row'+(o.iid===cur?' on':'')+'" data-act="gstOpen" data-v="'+esc(o.iid)+'">'+p3Av(o.iid,'Guest')+'<span class="p3Rt"><span class="pln"><b><span class="cs">'+esc(gstName(o.iid))+'</span></b>'+(o.uid?' <span class="chip p3Mu">Save</span>':'')+'</span>'
+        +'<span class="plm">'+(o.lv?'Lv '+o.lv+' · ':'')+'v'+esc(o.v||'?')+(o.tot?' · '+esc(hrs(o.tot*60))+' played':'')+(o.last?' · seen '+esc(o.last===dstr(Date.now())?'today':short(o.last)):'')+(d?' · '+esc(fpsModel(d))+' · <b style="color:'+fpsCol(ov.a)+'">'+ov.a.toFixed(0)+' fps</b>':'')+'</span></span></button>'}).join('')
+    +(LL.length>60?'<div style="text-align:center;margin-top:10px"><button class="btn sm sec" data-act="gstMore">'+(S.gstAll?'Show fewer':'Show all '+nf(LL.length))+'</button></div>':'')}
+{const p0=plCardHTML;plCardHTML=function(){let h=p0.apply(this,arguments);try{const n=S.loaded.plays?gstList().length:'…';
+    h=h.replace(/(<div class="fbar" id="plFbar"[^>]*>[\s\S]*?)(<\/div>)/,'$1<button class="'+(S.ov2.plF==='guest'?'on':'')+'" data-act="plF" data-v="guest">Guests<span class="n">'+n+'</span></button>$2')}catch(e){}return h}}
+{const l0=plListHTML;plListHTML=function(){if(S.ov2.plF==='guest')return gstRows();return l0.apply(this,arguments)}}
+// a guest
+function gstProfHTML(P){const iid=P.gst,I=gstAll(),o=I[iid]||{iid,fps:[]};
+  const back='<button class="btn sm sec p3Back" data-act="profClose">'+ic('back')+'All players</button>';
+  let chips='<span class="chip p3Mu">'+(o.acct?'Account':'No account')+'</span>'+(o.uid?'<span class="chip p3Mu">Cloud save</span>':'');
+  let h='<div class="p3">'+back+'<div class="card p3Top"><div class="p3Id">'+p3Av(iid,'Guest',true)+'<div class="p3IdT"><div class="p3Nm"><span class="cs">'+esc((o.acct?'Player ':'Guest ')+gstNo(iid))+'</span></div><div class="p3Chips">'+chips+'</div>'
+    +'<div class="p3Meta">'+(o.lv?'Lv '+o.lv+' · ':'')+'v'+esc(o.v||'?')+(o.d0?' · started '+esc(short(o.d0)):'')+(o.last?' · last played '+esc(o.last===dstr(Date.now())?'today':short(o.last)):'')+'</div>'
+    +'<div class="p3Meta mono p3Uid">install '+esc(iid)+'</div></div></div>'
+    +(o.uid?'<div class="p3Act"><button class="btn sm" data-act="profOpen" data-v="'+esc(o.uid)+'">'+ic('users')+'Open their cloud save</button></div>':'')+'</div>';
+  const kv=[['Days played (35 days)',nf(o.days)],['Minutes (35 days)',nf(o.min)],['Time played in all',o.tot?hrs(o.tot*60):'—'],['Sessions (35 days)',nf(o.sess)],['Commander Level',o.lv||'—'],['Systems reached',o.sys||'—']];
+  h+=p3Fold('gplay','chart','Play',o.days?nf(o.days)+' day'+(o.days>1?'s':'')+' · '+nf(o.min)+' min':'Only frame rates so far','<div>'+kv.map(x=>pRow(x[0],x[1])).join('')+'</div>',true);
+  h+=fpsFold(o.fps,S.fps.loading&&!o.fps.length);
+  return h+'</div>'}
+Object.assign(ACT,{gstOpen:el=>{const iid=el.dataset.v;if(!/^[a-z0-9]{1,40}$/i.test(iid||''))return;S.prof={uid:'guest-'+iid,gst:iid,loading:false};S.ov2.plF='guest';fpsLoad();go('profiles')},
+  gstMore:()=>{S.gstAll=!S.gstAll;const L=$('#plList');if(L)L.innerHTML=plListHTML();else render()}});
+
+/* ---------- preview data: phones for the made-up players ---------- */
+const FPS_MOCK_DEV=[['SM-A125F','Android 12','Mali-G52',8,3,720,1600,2,.55,60],['SM-G991B','Android 14','Adreno (TM) 660',8,8,1080,2400,2.625,1,120],['Pixel 7','Android 14','Mali-G710',8,8,1080,2400,2.625,.95,90],
+  ['moto g power (2022)','Android 12','PowerVR Rogue GE8320',8,4,720,1600,1.75,.45,90],['SM-T220','Android 13','Mali-G52 MC2',8,3,800,1340,1.33,.5,60],['Redmi Note 9','Android 11','Mali-G52 MC2',8,4,1080,2340,2.75,.62,60],
+  ['SM-A536U','Android 14','Mali-G68',8,6,1080,2400,2.625,.8,120],['Pixel 4a','Android 13','Adreno (TM) 618',8,6,1080,2340,2.75,.75,60]];
+const FPS_MOCK_SC=[['g:system',.72],['g:map',.82],['t:foundry',.9],['t:mothership',.86],['t:research',.98],['t:upgrades',1],['m:shop',.7],['m:missions',.95],['m:leaders',.93],['m:settings',1],['m:account',1],['m:cargo',.92],
+  ['sal:hub',.85],['sal:menu',.94],['sal:salvage',.62],['sal:surv',.52],['sal:quick',.64],['sal:end',.9],['m:wrAll',.96],['m:item',.88]];
+function fpsMockDoc(iid,i,uid,acct,t,rnd){const D=FPS_MOCK_DEV[i%FPS_MOCK_DEV.length],sp=D[8]*(.9+rnd()*.2),hz=D[9];const s={};
+  FPS_MOCK_SC.forEach((x,j)=>{if(rnd()<.25&&j>3)return;const a=Math.min(hz,hz*sp*x[1]*(.92+rnd()*.12)*(hz>60?.7:1));s[x[0]]={a:Math.round(a*10)/10,m:Math.round(a*(.4+rnd()*.35)*10)/10,t:Math.round(rnd()<.6?60:3+rnd()*57)}});
+  return {iid,v:'1.25.2',dev:{md:D[0],os:D[1],br:'131',cores:D[3],mem:D[4],w:D[5],h:D[6],dpr:D[7],gpu:D[2],app:true},s,hz,acct:!!acct,up:t-Math.round(rnd()*9*DAY)}}
+{const m0=mockStats;mockStats=function(){const D=m0.apply(this,arguments);try{let r=5;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};const t=Date.now();
+    for(let i=0;i<70;i++){const iid='i'+(i*2);D['perf/'+iid+'_1.25.2']=fpsMockDoc(iid,i,null,false,t,rnd)}}catch(e){console.error(e)}return D}}
+{const s0=mockSeed;mockSeed=function(){const D=s0.apply(this,arguments);try{let r=9;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};const t=Date.now();let i=0;
+    for(const k of Object.keys(D)){const m=/^users\/([^/]+)$/.exec(k);if(!m)continue;let g=null;try{g=JSON.parse(D[k].save)}catch(e){}const iid=g&&g.pf&&g.pf.iid;if(!iid||i>=6){i++;continue}
+      D['perf/'+iid+'_1.25.2']=fpsMockDoc(iid,i+3,m[1],m[1].indexOf('Guest')<0,t,rnd);i++}}catch(e){console.error(e)}return D}}
+
+(function(){const st=document.createElement('style');st.textContent=`
+.fpsTop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.fpsTop .seg small{opacity:.7;font-weight:600;margin-left:3px}
+.fpsL{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.fpsR{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+.fpsR:first-child{border-top:0}
+.fpsN{min-width:0;display:flex;flex-direction:column}.fpsN b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fpsN small{color:var(--mu2);font-size:11.5px}
+.fpsBad{color:var(--rd);font-weight:700}
+.fpsBar{position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.06);overflow:hidden}
+.fpsA{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--c);opacity:.85}
+.fpsM{position:absolute;inset:0 auto 0 0;border-radius:7px 0 0 7px;background:rgba(0,0,0,.38)}
+.fps60{position:absolute;top:-2px;bottom:-2px;width:2px;background:rgba(255,255,255,.55)}
+.fpsV{text-align:right;display:flex;flex-direction:column}.fpsV b{font-size:16px;line-height:1.1}.fpsV small{color:var(--mu2);font-size:11px;white-space:nowrap}
+.fpsL.sm .fpsR{padding:5px 0}.fpsL.sm .fpsBar{height:10px}
+.fpsP{margin-top:6px}
+.fpsDev .kv b{text-align:right;overflow-wrap:anywhere}
+@media (max-width:560px){.fpsR{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.fpsR .fpsBar{grid-column:1/-1;grid-row:2}.fpsR .fpsV{grid-row:1;grid-column:2}}
+`;document.head.appendChild(st)})();
+
 /* ---------- boot ---------- */
 S.tab=pageFor(location.hash.slice(1)||'home');
 render();
