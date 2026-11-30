@@ -5116,17 +5116,17 @@ const FPS_TAB={galaxy:'Galaxy',foundry:'Foundry',mothership:'Mothership',researc
 const FPS_SAL={hub:'Salvage Bay',menu:'Salvage · Choose Mode',main:'Salvage · start',end:'Salvage · run over',deb:'Salvage · debrief',salvage:'Salvage run',quick:'Quick Salvage run',surv:'Survival run',exp:'Expedition run',walk:'Salvage · walk',hint:'Salvage · tutorial run'};
 const FPS_GAL={system:'Galaxy · system',map:'Galaxy · map',gal:'Galaxy · whole galaxy',org:'Galaxy · organize'};
 function fpsCap(s){s=String(s||'').replace(/[_-]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');return s.charAt(0).toUpperCase()+s.slice(1)}
-// (game 1.25.7: a screen measured while the phone was on Lite graphics ends in ~L; Lite runs at 30 a second, a Salvage run at 60)
+// (game 1.25.7: a screen measured while the phone was on Lite graphics ends in ~L; Lite makes as many frames as the phone can, up to 60)
 function fpsLite(k){return /~L$/.test(String(k||''))}
 function fpsName(k){k=String(k||'');if(fpsLite(k)){const N=fpsName(k.slice(0,-2));return {n:N.n+' · Lite',w:N.w,lite:true}}const i=k.indexOf(':'),p=k.slice(0,i),n=k.slice(i+1);
   if(p==='t')return {n:FPS_TAB[n]||fpsCap(n),w:'tab'};if(p==='g')return {n:FPS_GAL[n]||'Galaxy · '+n,w:'galaxy'};
   if(p==='sal')return {n:FPS_SAL[n]||'Salvage · '+n,w:'salvage'};if(p==='m')return {n:fpsCap(n),w:'menu'};return {n:k,w:''}}
-function fpsCol(a,k){if(k&&fpsLite(k)&&!/^sal:(salvage|quick|surv|exp|walk|hint)~L$/.test(k))return a<22?'var(--rd)':a<27?'var(--yl)':'var(--gn)';return a<30?'var(--rd)':a<45?'var(--yl)':'var(--gn)'}
+function fpsCol(a,k){return a<30?'var(--rd)':a<45?'var(--yl)':'var(--gn)'}
 // the phone's graphics: dev.tier from game 1.25.7 ('F:auto', 'L:auto-chip', 'L:auto-fps 31', 'L:lite', 'F:full')
 function fpsTier(d){const t=String(fpsDev(d).tier||'');if(!t)return null;const lite=t[0]==='L';const r=t.slice(2);
   const why=r==='lite'||r==='full'?'chosen in Settings':/^auto-chip/.test(r)?'Auto: its graphics chip':/^auto-fps/.test(r)?'Auto: the Galaxy ran at '+r.replace(/^auto-fps\s*/,'')+' fps':'Auto';
   return {lite,n:lite?'Lite':'Full',why}}
-function fpsColD(d,a){return (fpsTier(d)||{}).lite?(a<22?'var(--rd)':a<27?'var(--yl)':'var(--gn)'):fpsCol(a)}
+function fpsColD(d,a){return fpsCol(a)}
 function fpsTierChip(d){const T=fpsTier(d);return T?' <span class="chip '+(T.lite?'p3Mu':'')+'" title="'+esc(T.why)+'">'+T.n+'</span>':''}
 function fpsT(u){return +u||0}
 function fpsOver(d){let at=0,tt=0,lo=Infinity,n=0;const s=d&&d.s||{};for(const k in s){const o=s[k]||{},t=Math.max(1,+o.t||1);at+=(+o.a||0)*t;tt+=t;lo=Math.min(lo,+o.m||0);n++}return {a:tt?at/tt:0,m:n?lo:0,n}}
@@ -5141,7 +5141,7 @@ function fpsWho(d,sv){sv=sv||fpsSaves();const x=sv[d.iid];if(x)d=Object.assign({
 function fpsVers(){const vs={};(S.fps.rows||[]).forEach(d=>{if(d.v)vs[d.v]=(vs[d.v]||0)+1});return Object.keys(vs).sort((a,b)=>verLt(a,b)?1:verLt(b,a)?-1:0).map(v=>[v,vs[v]])}
 function fpsRows(){const F=S.fps,vs=fpsVers();if(!F.v||!vs.some(x=>x[0]===F.v))F.v=vs.length?vs[0][0]:'';return (F.rows||[]).filter(d=>d.v===F.v&&d.s)}
 // every screen across phones: average of averages, average of slowest seconds, the very slowest second
-function fpsScreens(L){const by={};for(const d of L){for(const k in d.s){const o=d.s[k]||{};const b=by[k]||(by[k]={k,n:0,a:0,m:0,lo:Infinity,slow:0,t:0});b.n++;b.a+=+o.a||0;b.m+=+o.m||0;b.lo=Math.min(b.lo,+o.m||0);b.t+=+o.t||0;if((+o.a||0)<(fpsLite(k)&&!/^sal:(salvage|quick|surv|exp|walk|hint)~L$/.test(k)?22:30))b.slow++}}
+function fpsScreens(L){const by={};for(const d of L){for(const k in d.s){const o=d.s[k]||{};const b=by[k]||(by[k]={k,n:0,a:0,m:0,lo:Infinity,slow:0,t:0});b.n++;b.a+=+o.a||0;b.m+=+o.m||0;b.lo=Math.min(b.lo,+o.m||0);b.t+=+o.t||0;if((+o.a||0)<30)b.slow++}}
   return Object.values(by).map(b=>Object.assign(b,{a:b.a/b.n,m:b.m/b.n,lo:isFinite(b.lo)?b.lo:0})).sort((x,y)=>x.a-y.a)}
 function fpsBar(a,m,top){const w=x=>Math.max(0,Math.min(100,x/top*100)).toFixed(1);return '<div class="fpsBar" role="img" aria-label="Average '+a.toFixed(0)+', slowest '+m.toFixed(0)+' frames a second"><span class="fpsA" style="width:'+w(a)+'%;--c:'+fpsCol(a)+'"></span><span class="fpsM" style="width:'+w(m)+'%"></span>'+(top>60?'<i class="fps60" style="left:'+w(60)+'%"></i>':'')+'</div>'}
 
@@ -5151,8 +5151,8 @@ VIEWS.fps=()=>{let h=head('Frame rates','How smoothly each screen runs on player
   const st=fpsState();if(st)return h+st;const F=S.fps,vs=fpsVers();if(!vs.length)return h+'<div class="card empty">No frame rates yet. Phones send them from game 1.25.2, a minute or so after a screen is first opened.</div>';
   const L=fpsRows(),S2=fpsScreens(L);
   h+='<div class="fpsTop"><div class="seg" role="group" aria-label="Version">'+vs.slice(0,6).map(x=>'<button data-act="fpsV" data-v="'+esc(x[0])+'" aria-pressed="'+(x[0]===F.v)+'">v'+esc(x[0])+' <small>'+nf(x[1])+'</small></button>').join('')+'</div>'+(F.more?'<span class="sub">The newest '+nf(FPS_LIM)+' phones</span>':'')+'</div>';
-  const O=L.map(fpsOver),avg=O.length?O.reduce((s,o)=>s+o.a,0)/O.length:0,slowP=O.filter((o,i)=>o.a<((fpsTier(L[i])||{}).lite?22:30)).length,liteP=L.filter(d=>(fpsTier(d)||{}).lite).length,hz=L.filter(d=>(+d.hz||0)>=90).length;
-  h+='<div class="tiles">'+tile('Phones',nf(L.length),'measured on v'+esc(F.v))+tile('Average',avg?avg.toFixed(0)+' fps':'—','across every screen, per phone')+tile('Struggling phones',nf(slowP),'average under 30 fps (on Lite: under 22)')+(liteP||!verLt(F.v,'1.25.7')?tile('On Lite graphics',nf(liteP),'of '+nf(L.length)+' phones (game 1.25.7+)'):'')+tile('High refresh',nf(hz),'phones that reached 90 fps or more')
+  const O=L.map(fpsOver),avg=O.length?O.reduce((s,o)=>s+o.a,0)/O.length:0,slowP=O.filter(o=>o.a<30).length,liteP=L.filter(d=>(fpsTier(d)||{}).lite).length,hz=L.filter(d=>(+d.hz||0)>=90).length;
+  h+='<div class="tiles">'+tile('Phones',nf(L.length),'measured on v'+esc(F.v))+tile('Average',avg?avg.toFixed(0)+' fps':'—','across every screen, per phone')+tile('Struggling phones',nf(slowP),'average under 30 fps')+(liteP||!verLt(F.v,'1.25.7')?tile('On Lite graphics',nf(liteP),'of '+nf(L.length)+' phones (game 1.25.7+)'):'')+tile('High refresh',nf(hz),'phones that reached 90 fps or more')
     +tile('Slowest screen',S2.length?esc(fpsName(S2[0].k).n):'—',S2.length?S2[0].a.toFixed(0)+' fps on average':'')+'</div>';
   // the screens
   const top=Math.max(60,Math.min(144,Math.ceil(Math.max(0,...S2.map(b=>b.a))/10)*10));const SS=F.allS?S2:S2.slice(0,20);
@@ -5249,7 +5249,7 @@ function fpsMockDoc(iid,i,uid,acct,t,rnd){const D=FPS_MOCK_DEV[i%FPS_MOCK_DEV.le
     // (game 1.25.7: the weaker chips on Lite: their screens end in ~L and run at 30, a Salvage run up to 60)
     for(let i=0;i<24;i++){const iid='j'+(i*2);const d=fpsMockDoc(iid,i,null,false,t,rnd);d.v='1.25.7';const weak=/Mali-G52|Rogue|Mali-G68|Adreno \(TM\) 618/.test(d.dev.gpu);
       d.dev.tier=weak?(i%5===0?'L:auto-fps 31':'L:auto-chip'):(i%7===0?'F:full':'F:auto');
-      if(weak){const s2={};for(const k in d.s){const run=/^sal:(salvage|quick|surv|exp)$/.test(k);const a=run?Math.min(60,40+rnd()*19):27+rnd()*3;s2[k+'~L']={a:Math.round(a*10)/10,m:Math.round(a*(.7+rnd()*.25)*10)/10,t:d.s[k].t}}d.s=s2}
+      if(weak){const s2={};for(const k in d.s){const run=/^sal:(salvage|quick|surv|exp)$/.test(k);const a=run?Math.min(60,38+rnd()*20):Math.min(60,44+rnd()*16);s2[k+'~L']={a:Math.round(a*10)/10,m:Math.round(a*(.7+rnd()*.25)*10)/10,t:d.s[k].t}}d.s=s2}
       D['perf/'+iid+'_1.25.7']=d}}catch(e){console.error(e)}return D}}
 {const s0=mockSeed;mockSeed=function(){const D=s0.apply(this,arguments);try{let r=9;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};const t=Date.now();let i=0;
     for(const k of Object.keys(D)){const m=/^users\/([^/]+)$/.exec(k);if(!m)continue;let g=null;try{g=JSON.parse(D[k].save)}catch(e){}const iid=g&&g.pf&&g.pf.iid;if(!iid||i>=6){i++;continue}
