@@ -470,7 +470,7 @@ td.num,th.num{text-align:right}
 .suM.them .suB{background:var(--card3);border-bottom-left-radius:4px}.suM.me .suB{background:#1d4fb8;color:#fff;border-bottom-right-radius:4px}
 .suG{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 11px;border-radius:12px;background:rgba(255,209,102,.08);box-shadow:inset 0 0 0 1px rgba(255,209,102,.35);color:var(--yl);font-size:13px;font-weight:700}.suG .i{width:16px;height:16px}
 .suMt{font-size:11.5px;color:var(--mu2)}
-.suComp .inp{min-height:84px}
+.suComp textarea.inp{min-height:84px}
 .fbMsg{margin-left:6px}
 .moGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .moCard{display:flex;gap:14px;align-items:flex-start;margin-bottom:0}.moCard.off{opacity:.62}.moCard .grow{flex:1;min-width:0}
@@ -1284,8 +1284,15 @@ const SWATCHES=['#38e1c6','#ff6fb5','#5aa9ff','#ffd166','#7cc4ff','#f2a541','#b4
 const ACTIONS=[['Shop',[['shop:boost','Shop · Boosters'],['shop:bundles','Shop · Bundles'],['shop:wheel','Shop · Wheel'],['shop:crates','Shop · Crates'],['shop:perks','Shop · Perks'],['shop:hangar','Shop · Hangar'],['shop:gems','Shop · Dark Matter'],['shop:shards','Shop · Star Shards']]],
   ['Game screens',[['shower','Meteor forecast'],['missions','Missions'],['contracts','Contracts'],['leaders','Leaderboards'],['map','Galaxy map'],['path','Research Path'],['foundry','Foundry'],['ship','Ship'],['name','Pick a display name']]],
   ['Web',[['url','Open a web page (https)']]]];
+/* GO_CAT: the places a Take me there button can go (made from the game, s284_goto.js, by r44/gocat.py; game 1.25.7+) */
+const GO_CAT=[["gal","Galaxy","Galaxy","Open Galaxy"],["gal.map","Galaxy","Galaxy map","Open Galaxy map"],["gal.settings","Galaxy","Settings key","Show me"],["gal.bell","Galaxy","Notifications (the bell)","Show me"],["gal.cmd","Galaxy","Commander key","Show me"],["gal.sell","Galaxy","Sell key","Show me"],["gal.cargo","Galaxy","Cargo key","Show me"],["gal.boost","Galaxy","Boosters key","Show me"],["gal.missions","Galaxy","Missions key","Show me"],["gal.shop","Galaxy","Shop key","Show me"],["gal.wallet","Galaxy","Wallet (your cash)","Show me"],["gal.license","Galaxy","Commander License chip","Show me"],["gal.shower","Galaxy","Meteor shower chip","Show me"],["gal.next","Galaxy","Next goal","Show me"],["fd.smelt","Foundry","Foundry · Smelting","Open Smelting"],["fd.craft","Foundry","Foundry · Crafting","Open Crafting"],["path","Path","Path (research)","Open Path"],["ship.crew","Ship","Ship · Crew","Open Crew"],["ship.hire","Ship","Ship · Hire crew","Show me"],["ship.systems","Ship","Ship · Systems","Open Systems"],["ship.salvage","Ship","Ship · Salvage (the gates)","Open Salvage"],["sal.gate","Salvage","Salvage Gate (WARP)","Take me there"],["sal.start","Salvage","Salvage · Start screen","Take me there"],["sal.play","Salvage","Salvage · PLAY","Take me there"],["sal.menu","Salvage","Salvage · Choose Mode","Take me there"],["sal.mode.salvage","Salvage","Choose Mode · Salvage","Take me there"],["sal.mode.exp","Salvage","Choose Mode · Expedition","Take me there"],["sal.startrun","Salvage","Choose Mode · START","Take me there"],["sal.bay","Salvage","Salvage Bay · Upgrades","Take me there"],["sal.bay.def","Salvage","Salvage Bay · Defense","Take me there"],["sal.bay.gun","Salvage","Salvage Bay · Guns","Take me there"],["sal.bay.sys","Salvage","Salvage Bay · Systems","Take me there"],["sal.bay.sal","Salvage","Salvage Bay · Salvage","Take me there"],["sal.weapons","Salvage","Salvage Bay · Weapons","Take me there"],["sal.caps","Salvage","Salvage Bay · Level caps","Take me there"],["sal.keys","Salvage","Salvage Bay · Upgrade Keys","Take me there"],["sal.ships","Salvage","Salvage Bay · Probe ships","Take me there"],["sal.boards","Salvage","Quick Salvage · Planet boards","Take me there"],["shop","Shop","Shop","Open Shop"],["shop.bundles","Shop","Shop · Featured","Open Featured"],["shop.free","Shop","Shop · Free","Open Free"],["shop.packs","Shop","Shop · Packs","Open Packs"],["shop.hangar","Shop","Shop · Looks","Open Looks"],["shop.boost","Shop","Shop · Boosts","Open Boosts"],["shop.perks","Shop","Shop · Perks","Open Perks"],["shop.gems","Shop","Shop · Gems","Open Gems"],["missions","Menus","Missions","Open Missions"],["contracts","Menus","Missions · Contracts","Open Contracts"],["boosts","Menus","Boosters","Open Boosters"],["cargo","Menus","Cargo","Open Cargo"],["sellq","Menus","Auto-sell","Open Auto-sell"],["market","Menus","Market","Open Market"],["resources","Menus","Resources","Open Resources"],["income","Menus","Your income","Open Your income"],["wallet","Menus","Wallet","Open Wallet"],["stats","Menus","Stats","Open Stats"],["shower","Menus","Meteor forecast","Open Meteor forecast"],["wheel","Menus","Prize Wheel","Open Prize Wheel"],["license","Menus","Commander License","Open Commander License"],["loop","Menus","Your next step","Open Your next step"],["profile","Menus","Commander (profile)","Open Commander"],["leaders","Menus","Leaderboards","Open Leaderboards"],["world","Menus","World Rankings","Open World Rankings"],["records","Menus","Records","Open Records"],["plaques","Menus","Level plaques","Open Level plaques"],["themes","Menus","Leaderboard themes","Open Leaderboard themes"],["cards","Menus","Calling card","Open Calling card"],["book","Menus","Collection book","Open Collection book"],["account","Menus","Account","Open Account"],["dname","Menus","Display name","Open Display name"],["support","Menus","Tech support","Open Tech support"],["feedback","Menus","Feedback","Open Feedback"],["settings","Menus","Settings","Open Settings"],["set.pwr","Settings","Settings · Power saving","Go to setting"],["set.gfx","Settings","Settings · Graphics","Go to setting"],["set.fx3d","Settings","Settings · 3D planet view","Go to setting"],["set.dfx","Settings","Settings · Ore orbs","Go to setting"],["set.prb","Settings","Settings · Probe trails","Go to setting"],["set.anim","Settings","Settings · Animations","Go to setting"],["set.fx60","Settings","Settings · Smooth motion","Go to setting"],["set.tilt","Settings","Settings · Tilt","Go to setting"],["set.ffg","Settings","Settings · Foundry graphics","Go to setting"],["set.ui","Settings","Settings · Interface size","Go to setting"],["set.sci","Settings","Settings · Scientific notation","Go to setting"],["set.fs","Settings","Settings · Full screen","Go to setting"],["set.vol","Settings","Settings · Volume buttons in Salvage","Go to setting"],["set.awake","Settings","Settings · Keep screen on","Go to setting"],["set.afk","Settings","Settings · Idle show","Go to setting"],["set.ptr","Settings","Settings · Point to what's next","Go to setting"],["set.sfx","Settings","Settings · Sound","Go to setting"],["set.haptic","Settings","Settings · Vibration","Go to setting"],["set.keep","Settings","Settings · Keep what the next step needs","Go to setting"],["set.tips","Settings","Settings · Tips and help","Go to setting"],["set.tour","Settings","Settings · Show me around","Go to setting"],["set.account","Settings","Settings · Account","Go to setting"],["set.dname","Settings","Settings · Display name","Go to setting"],["set.stats","Settings","Settings · Share anonymous play stats","Go to setting"],["set.support","Settings","Settings · Tech support","Go to setting"],["set.feedback","Settings","Settings · Feedback","Go to setting"],["set.reset","Settings","Settings · Reset (start over)","Go to setting"]];
+/* /GO_CAT */
+// a message's button can take the player to any of them (to:<place>); older games show the message without the button
+const GO_BY={};GO_CAT.forEach(x=>{GO_BY[x[0]]={id:x[0],g:x[1],n:x[2],d:x[3]}});
+ACTIONS.splice(ACTIONS.length-1,0,...['Settings','Salvage','Galaxy','Menus','Shop','Foundry','Path','Ship'].map(g=>['Take me there · '+g+' (game 1.25.7+)',GO_CAT.filter(x=>x[1]===g).map(x=>['to:'+x[0],x[2]])]).filter(g=>g[1].length));
 const ACT_NAME={};ACTIONS.forEach(g=>g[1].forEach(a=>{ACT_NAME[a[0]]=a[1]}));
 const ACT_DEF={shower:'See the forecast',missions:'Open Missions',contracts:'Open Contracts',leaders:'See the rankings',map:'Open the galaxy map',path:'Open the Path',foundry:'Open the Foundry',ship:'Open the Ship',name:'Pick a name',url:'Learn more'};
+GO_CAT.forEach(x=>{ACT_DEF['to:'+x[0]]=x[3]});
 function actDefault(go){return !go?'':go.indexOf('shop:')===0?'Open the Shop':ACT_DEF[go]||''}
 function actLabel(go){if(!go)return 'nothing';if(go.indexOf('url:')===0)return go.slice(4);return ACT_NAME[go]||go}
 const SYS=['Sol Verge','Ashmere','Cobalt Reach','Vel Ardent','Frostholm','Nullrift','Emberwake','Lumen Drift','Umbral Deep','Chrona','Zenith Expanse'];
@@ -1770,10 +1777,10 @@ const TPL={
   rank:{n:'Rankings',tag:'rank',d:'Celebrate top players',fill(d,s){Object.assign(d,{t:'Last week\'s top commanders',b:'The top 10 earn a golden name plate. Can you make the board this week?',go:'leaders',ctaL:'See the rankings',end:plusDays(s,3),prio:3})}},
   blank:{n:'Blank',tag:'news',d:'Start from scratch',fill(){}}};
 const TPL_ORDER=['sale','event','gift','content','update','vetnudge','lbnudge','rank','blank'];
-function blankDraft(){const s=nowMin(),wk=thisWeekend();return {id:newId('m'),isNew:true,mode:'all',to:null,tpl:'blank',tag:'news',k:'',c:'',t:'',b:'',img:{kind:'none'},imgV:0,fit:'cover',go:'',ctaL:'',ctaUrl:'',giftOn:false,gift:emptyGift(),start:s,end:plusDays(s,3),acct:false,minLv:0,maxLv:0,below:'',prio:0,pop:true,paused:false,
+function blankDraft(){const s=nowMin(),wk=thisWeekend();return {id:newId('m'),isNew:true,mode:'all',to:null,tpl:'blank',tag:'news',k:'',c:'',t:'',b:'',img:{kind:'none'},imgV:0,fit:'cover',go:'',ctaL:'',ctaN:'',ctaUrl:'',giftOn:false,gift:emptyGift(),start:s,end:plusDays(s,3),acct:false,minLv:0,maxLv:0,below:'',prio:0,pop:true,paused:false,
   lev:{on:false,mult:5,sys:-1,same:false,start:wk.start,until:wk.until,note:''},lsa:{on:false,sec:'boost',val:30,same:true,start:s,until:plusDays(s,3),note:''},dirty:false,tried:false}}
 function applyTpl(d,k){const T=TPL[k]||TPL.blank,s=nowMin(),wk=thisWeekend();
-  Object.assign(d,{tpl:k,tag:T.tag,k:'',c:'',t:'',b:'',go:'',ctaL:'',ctaUrl:'',giftOn:false,gift:emptyGift(),start:s,end:plusDays(s,3),prio:0,pop:true,paused:false,acct:false,minLv:0,maxLv:0,below:'',
+  Object.assign(d,{tpl:k,tag:T.tag,k:'',c:'',t:'',b:'',go:'',ctaL:'',ctaN:'',ctaUrl:'',giftOn:false,gift:emptyGift(),start:s,end:plusDays(s,3),prio:0,pop:true,paused:false,acct:false,minLv:0,maxLv:0,below:'',
     lev:{on:false,mult:5,sys:-1,same:false,start:wk.start,until:wk.until,note:''},lsa:{on:false,sec:'boost',val:30,same:true,start:s,until:plusDays(s,3),note:''}});
   T.fill(d,s);d.dirty=false}
 function newDraft(k){const d=blankDraft();applyTpl(d,k||'blank');return d}
@@ -1781,7 +1788,7 @@ function tplImg(d,k){const T=TPL[k];if(!T||!T.img||!libImgOk(T.img))return false
 function draftFromMsg(m){const d=blankDraft();
   Object.assign(d,{id:m.id,isNew:false,tpl:null,tag:TAGS[m.tag]?m.tag:'news',k:m.k||'',c:isHex(m.c)?m.c:'',t:m.t||'',b:m.b||'',fit:m.fit==='contain'?'contain':'cover',start:m.start,end:m.end,prio:m.prio||0,pop:m.pop!==false,paused:m.on===false,
     acct:!!(m.aud&&m.aud.acct),minLv:m.aud&&m.aud.minLv||0,maxLv:m.aud&&m.aud.maxLv||0,below:m.aud&&typeof m.aud.below==='string'?m.aud.below:'',imgV:m.imgV||0,prevImgId:m.imgId||''});
-  if(m.cta&&m.cta.go){if(m.cta.go.indexOf('url:')===0){d.go='url';d.ctaUrl=m.cta.go.slice(4)}else d.go=m.cta.go;d.ctaL=m.cta.l||''}
+  if(m.cta&&m.cta.go){if(m.cta.go.indexOf('url:')===0){d.go='url';d.ctaUrl=m.cta.go.slice(4)}else d.go=m.cta.go;d.ctaL=m.cta.l||'';d.ctaN=typeof m.cta.n==='string'?m.cta.n:''}
   if(m.gift){d.giftOn=true;d.gift=Object.assign(emptyGift(),clone(m.gift));d.gift.items=Object.assign({},m.gift.items||{})}
   if(m.img==='doc'&&m.imgId){d.img={kind:'doc',data:imgSrc(m),changed:false,srcId:m.imgId};if(!d.img.data)fetchImgInto(d,m)}
   else if(/^https:\/\//.test(m.img||''))d.img={kind:'url',url:m.img};
@@ -1810,7 +1817,7 @@ function validate(d){const E={};
   if(!TAGS[d.tag])E.tag='Pick a tag';if(d.c&&!isHex(d.c))E.c='Use a colour like #ff6fb5';
   if(d.img.kind==='url'&&!httpsOk(d.img.url.trim()))E.img='Use a full https:// address (4–500 characters after https://, no spaces, quotes, < or >)';
   if(d.img.kind==='doc'&&(d.img.changed||d.isNew)){if(!d.img.data)E.img=d.img.err||'The image is still loading or failed: upload it again';else if(d.img.data.length>LIM.img)E.img='Image is over 900 000 characters';else if(!/^data:image\/jpeg;base64,/.test(d.img.data))E.img='Image must be a JPEG data URL'}
-  if(d.go){if(!d.ctaL.trim())E.ctaL='Give the button a label';else txtErr(E,'ctaL',d.ctaL,LIM.l,true);if(d.go==='url'&&!httpsOk(d.ctaUrl.trim()))E.ctaUrl='Needs a full https:// address (4–500 characters after https://, no spaces, quotes, < or >)';if(d.go!=='url'&&!ACT_NAME[d.go])E.go='Unknown action'}
+  if(d.go){if(!d.ctaL.trim())E.ctaL='Give the button a label';else txtErr(E,'ctaL',d.ctaL,LIM.l,true);if(d.go==='url'&&!httpsOk(d.ctaUrl.trim()))E.ctaUrl='Needs a full https:// address (4–500 characters after https://, no spaces, quotes, < or >)';if(d.go!=='url'&&!ACT_NAME[d.go])E.go='Unknown action';if(d.go.indexOf('to:')===0&&(d.ctaN||'').length>140)E.ctaN='At most 140 characters'}
   if(d.giftOn){const g=d.gift;GF.forEach(f=>{const v=g[f.k];if(f.dec){if(!(isFinite(v)&&v>=0&&v<=f.max))E['g.'+f.k]='0 to '+f.max+' hours'}else intErr(E,'g.'+f.k,v,0,f.max)});
     const ids=Object.keys(g.items);if(ids.length>GIFT_KINDS_MAX)E.items='At most '+GIFT_KINDS_MAX+' kinds of booster';ids.forEach(id=>{if(!BOOSTMAP[id])E.items='Unknown booster '+id;else if(!(Number.isInteger(g.items[id])&&g.items[id]>=1&&g.items[id]<=GIFT_ITEM_MAX))E.items='Each booster count: 1 to '+GIFT_ITEM_MAX});
     if(!Object.keys(E).some(k=>k.indexOf('g.')===0)&&!E.items&&!giftParts(giftClean(g)).length)E.gift='The gift is empty: add something or turn the gift off'}
@@ -1825,7 +1832,7 @@ function buildMotd(d,prev){const now=Date.now();let img='',imgId='',imgV=prev?(p
   if(d.img.kind==='doc'){img='doc';imgId=d.img.changed?d.id:(prev&&prev.imgId||d.img.srcId||d.id);if(d.img.changed||!imgV)imgV++}
   else if(d.img.kind==='url'){img=d.img.url.trim();if(!prev||prev.img!==img)imgV++}
   return {t:d.t.trim(),b:d.b.replace(/\r\n?/g,'\n').trim(),k:d.k.trim(),tag:d.tag,c:d.c,img,imgId,imgV,fit:d.fit==='contain'?'contain':'cover',
-    cta:d.go?{l:d.ctaL.trim(),go:d.go==='url'?'url:'+d.ctaUrl.trim():d.go}:null,gift:d.giftOn?giftClean(d.gift):null,
+    cta:d.go?Object.assign({l:d.ctaL.trim(),go:d.go==='url'?'url:'+d.ctaUrl.trim():d.go},d.go.indexOf('to:')===0&&(d.ctaN||'').trim()?{n:d.ctaN.trim().slice(0,140)}:{}):null,gift:d.giftOn?giftClean(d.gift):null,
     start:d.start,end:d.end,prio:d.prio,aud:Object.assign({acct:!!d.acct,minLv:d.minLv,maxLv:d.maxLv},d.below&&d.below.trim()?{below:d.below.trim()}:{}),on:!d.paused,pop:!!d.pop,created:prev&&prev.created||now,up:now,
     // an update reward's message keeps its reward details when it is edited
     ...(prev&&prev.camp&&d.id===prev.id?{camp:prev.camp}:{})}}
@@ -1870,6 +1877,7 @@ const CSECS={
   img:(d)=>sec('img','5','Image',imgBody(d)),
   cta:(d)=>sec('cta','6','Button','<div class="row">'+fld('f-go','What it does','<select class="inp" id="f-go" data-f="go"><option value="">No button</option>'+ACTIONS.map(g=>'<optgroup label="'+g[0]+'">'+g[1].map(a=>'<option value="'+a[0]+'"'+(d.go===a[0]?' selected':'')+'>'+esc(a[1])+'</option>').join('')+'</optgroup>').join('')+'</select>','go')
     +fld('f-ctaL','Label','<input class="inp" id="f-ctaL" data-f="ctaL" value="'+esc(d.ctaL)+'" placeholder="'+esc(actDefault(d.go)||'Open the Shop')+'"'+(d.go?'':' disabled')+' autocomplete="off">','ctaL','ctaL')+'</div>'
+    +(d.go.indexOf('to:')===0?fld('f-ctaN','Line at the ring (optional)','<input class="inp" id="f-ctaN" data-f="ctaN" maxlength="140" value="'+esc(d.ctaN||'')+'" placeholder="e.g. Set it to Lite" autocomplete="off">','ctaN')+'<div class="sub" style="margin:-4px 0 10px">The button takes them to '+esc(actLabel(d.go))+' and rings it in gold, with this line. Game 1.25.7 and newer; older games show the message without the button.</div>':'')
     +(d.go==='url'?fld('f-ctaUrl','Web address','<input class="inp mono" id="f-ctaUrl" data-f="ctaUrl" value="'+esc(d.ctaUrl)+'" placeholder="https://…" inputmode="url" autocomplete="off">','ctaUrl'):'')),
   gift:(d)=>sec('gift','7','Gift',tgl('giftOn',d.giftOn,'Include a gift','Each player can claim it once (tracked in their save).')+(d.giftOn?'<div class="ggrid" style="margin-top:10px">'+GF.map(f=>fld('f-g-'+f.k,f.n+' <small>max '+f.max+'</small>','<input class="inp" type="number" inputmode="'+(f.dec?'decimal':'numeric')+'" min="0" max="'+f.max+'" step="'+(f.dec?'0.5':'1')+'" id="f-g-'+f.k+'" data-f="g.'+f.k+'" value="'+(d.gift[f.k]||'')+'" placeholder="0">','g.'+f.k)).join('')+'</div>'
     +'<div class="fld"><span class="lbl">Boosters</span><div class="badd"><select class="inp" id="f-bsel" aria-label="Booster">'+['Mining','Foundry','Trade','Probe','Time Warp','Windfall'].map(g=>'<optgroup label="'+g+'">'+BOOST.filter(b=>b.g===g).map(b=>'<option value="'+b.id+'">'+b.n+'</option>').join('')+'</optgroup>').join('')+'</select><input class="inp" type="number" min="1" max="'+GIFT_ITEM_MAX+'" value="1" id="f-bcnt" aria-label="How many"><button class="btn sm sec" data-act="bAdd">'+ic('plus')+'Add</button></div>'
@@ -1946,7 +1954,7 @@ function draftInput(el,f,type){const d=S.draft;if(!d)return;const v=el.type==='c
   if(f==='toUid')return;
   if(f==='zoom'){d.img.crop.z=+v;drawCrop();encodeSoon();return}
   d.dirty=true;
-  if(['t','b','k','ctaL','ctaUrl','below'].indexOf(f)>=0)d[f]=v;
+  if(['t','b','k','ctaL','ctaN','ctaUrl','below'].indexOf(f)>=0)d[f]=v;
   else if(f==='c'){d.c=v.trim().toLowerCase();syncSwatches()}
   else if(f==='cPick'){d.c=v.toLowerCase();const hx=$('#f-c');if(hx)hx.value=d.c;syncSwatches()}
   else if(f==='go'){if(type!=='change')return;const old=d.go;d.go=v;if(!d.ctaL||d.ctaL===actDefault(old))d.ctaL=actDefault(v);paint('cta');return}
@@ -2488,7 +2496,7 @@ function openLibPreview(id){const it=libItem(id);if(!it)return;const now=Date.no
 function libDraft(it,now){const warn=[],d=newDraft('blank'),m=it.msg,int=Number.isInteger;d.tpl=null;
   d.tag=TAGS[m.tag]?m.tag:'news';d.k=typeof m.k==='string'?m.k:'';d.c=isHex(m.c)?m.c:'';d.prio=int(m.prio)?m.prio:0;d.pop=m.pop!==false;
   const a=m.aud&&typeof m.aud==='object'?m.aud:{};d.acct=a.acct===true;d.minLv=int(a.minLv)?a.minLv:0;d.maxLv=int(a.maxLv)?a.maxLv:0;d.below=typeof a.below==='string'?a.below:'';
-  if(m.cta&&typeof m.cta.go==='string'&&m.cta.go){if(m.cta.go.indexOf('url:')===0){d.go='url';d.ctaUrl=m.cta.go.slice(4)}else d.go=m.cta.go;d.ctaL=typeof m.cta.l==='string'?m.cta.l:actDefault(d.go)}
+  if(m.cta&&typeof m.cta.go==='string'&&m.cta.go){if(m.cta.go.indexOf('url:')===0){d.go='url';d.ctaUrl=m.cta.go.slice(4)}else d.go=m.cta.go;d.ctaL=typeof m.cta.l==='string'?m.cta.l:actDefault(d.go);d.ctaN=typeof m.cta.n==='string'?m.cta.n:''}
   if(m.gift&&typeof m.gift==='object'){d.giftOn=true;d.gift=Object.assign(emptyGift(),clone(m.gift));d.gift.items=Object.assign({},m.gift.items||{})}
   let W=libWindows(it,now);if(!W){warn.push('its date rule couldn\'t be worked out, so it starts now for 1 day');const s0=Math.floor(now/MIN)*MIN,e0=plusDays(s0,1);W={ev:{start:s0,end:e0},msg:{start:s0,end:e0},bad:true}}
   d.start=W.msg.start;d.end=W.msg.end;
@@ -2583,7 +2591,7 @@ const ACT={
 TABS.splice(TABS.findIndex(x=>x[0]==='feedback'),0,['support','Support','chat']);
 TABS.splice(TABS.findIndex(x=>x[0]==='feedback')+1,0,['monuments','Monuments','trophy']);
 Object.assign(LBL,{sup:'support conversations',mon:'monuments',ver:'the required update'});
-S.sup={rows:[],names:{},open:null,thread:null,msgs:[],loading:false,text:'',giftOn:false,gift:emptyGift(),bId:'mine_rare',bN:1,q:'',res:[],busy:false};
+S.sup={rows:[],names:{},open:null,thread:null,msgs:[],loading:false,text:'',giftOn:false,gift:emptyGift(),bId:'mine_rare',bN:1,q:'',res:[],busy:false,goOn:false,go:'set.gfx',gl:'',gn:''};
 S.mon={list:[],edit:null,idx:-1,busy:false};S.ver={min:'',msg:''};
 const supAct=d=>Math.max(+d.pAt||0,+d.dAt||0);
 const supUnread=d=>(+d.pAt||0)>(+d.seenAt||0);
@@ -2623,26 +2631,31 @@ function supThreadHTML(){const u=S.sup.open,th=S.sup.thread||{},M=S.sup.msgs;
     +'<div class="facts"><button class="btn sm sec" data-act="profOpen" data-v="'+esc(u)+'">'+ic('user')+'Profile</button><button class="btn sm sec" data-act="supMute">'+(th.muted?'Unmute':'Mute')+'</button><button class="ib" data-act="supRefresh" aria-label="Refresh">'+ic('refresh')+'</button></div></div>';
   if(th.muted)h+='<div class="warn" style="display:block">Muted: this player can\'t send messages until you unmute them. They still see your replies.</div>';
   if(S.sup.loading)h+='<div class="load">Loading the conversation…</div>';
-  else h+='<div class="suMsgs" id="suMsgs">'+(M.length?M.map(m=>{const dev=m.from==='dev';return '<div class="suM '+(dev?'me':'them')+'"><div class="suB">'+(m.t?esc(m.t).replace(/\n/g,'<br>'):'')+'</div>'+(m.gift?'<div class="suG">'+ic('gift')+esc(giftText(giftClean(m.gift)))+'<span class="chip '+(m.got?'live':'soft')+'">'+(m.got?'Claimed':'Not claimed yet')+'</span></div>':'')+'<div class="suMt">'+(dev?'You':'Player')+' · '+(m.at?new Date(m.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'sending…')+(dev&&m.seen?' · Seen':'')+'</div></div>'}).join(''):'<div class="empty sm">No messages yet. Say hi: they get a note in the game and find it under Settings → Tech support.</div>')+'</div>';
+  else h+='<div class="suMsgs" id="suMsgs">'+(M.length?M.map(m=>{const dev=m.from==='dev';return '<div class="suM '+(dev?'me':'them')+'"><div class="suB">'+(m.t?esc(m.t).replace(/\n/g,'<br>'):'')+'</div>'+(m.gift?'<div class="suG">'+ic('gift')+esc(giftText(giftClean(m.gift)))+'<span class="chip '+(m.got?'live':'soft')+'">'+(m.got?'Claimed':'Not claimed yet')+'</span></div>':'')+(dev&&m.go?'<div class="suG">'+ic('link')+'<b>'+esc(m.gl||(GO_BY[m.go]?GO_BY[m.go].d:'Take me there'))+'</b>&nbsp;→ '+esc(GO_BY[m.go]?GO_BY[m.go].n:m.go)+(m.gn?' · “'+esc(m.gn)+'”':'')+'</div>':'')+'<div class="suMt">'+(dev?'You':'Player')+' · '+(m.at?new Date(m.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'sending…')+(dev&&m.seen?' · Seen':'')+'</div></div>'}).join(''):'<div class="empty sm">No messages yet. Say hi: they get a note in the game and find it under Settings → Tech support.</div>')+'</div>';
   const s=S.sup;h+='<div class="suComp"><textarea class="inp" id="su-t" data-su="text" rows="3" maxlength="1500" placeholder="Write a reply…">'+esc(s.text)+'</textarea>'
     +'<label class="tgl" style="margin-top:8px"><span class="sw2"><input type="checkbox" data-su="giftOn"'+(s.giftOn?' checked':'')+'><i></i></span><span>Attach a gift<small>It shows as a gift card in their chat; Claim gives it, once.</small></span></label>';
   if(s.giftOn)h+='<div class="ggrid" style="margin-top:8px">'+GF.map(f=>'<label class="fld"><span>'+f.n+' <small>max '+f.max+'</small></span><input class="inp" type="number" min="0" max="'+f.max+'" step="'+(f.dec?'0.5':'1')+'" data-su="g.'+f.k+'" value="'+(s.gift[f.k]||'')+'" placeholder="0"></label>').join('')+'</div>'
     +'<div class="frow"><label class="fld"><span>Booster</span><select class="inp" data-su="bId">'+BOOST.map(b=>'<option value="'+b.id+'"'+(b.id===s.bId?' selected':'')+'>'+esc(b.n)+'</option>').join('')+'</select></label><label class="fld" style="flex:0 0 110px"><span>How many</span><input class="inp" type="number" min="0" max="'+GIFT_ITEM_MAX+'" data-su="bN" value="'+(s.bN||'')+'"></label><button class="btn sm sec" data-act="supAddB" style="align-self:flex-end;margin-bottom:12px">'+ic('plus')+'Add</button></div>'
     +(Object.keys(s.gift.items).length?'<div class="facts">'+Object.keys(s.gift.items).map(id=>'<span class="chip gold">'+s.gift.items[id]+'× '+esc(BOOSTMAP[id].n)+' <button class="ib xs" data-act="supRmB" data-v="'+id+'" aria-label="Remove">'+ic('x')+'</button></span>').join('')+'</div>':'');
-  h+='<div class="facts"><button class="btn'+(s.busy?' busy':'')+'" data-act="supSend">'+ic('chat')+'Send'+(s.giftOn?' with gift':'')+'</button><span class="sub">They see it next time the game is open.</span></div></div></div>';
+  h+='<label class="tgl" style="margin-top:8px"><span class="sw2"><input type="checkbox" data-su="goOn"'+(s.goOn?' checked':'')+'><i></i></span><span>Add a Take me there button<small>It takes them to the place you pick and rings it in gold, with your line. Game 1.25.7 and newer; older games show the reply without it.</small></span></label>';
+  if(s.goOn){const P=GO_BY[s.go]||GO_BY['set.gfx'];h+='<div class="frow" style="margin-top:8px;flex-wrap:wrap"><label class="fld" style="flex:1 1 220px"><span>Where it goes</span><select class="inp" data-su="go">'+['Settings','Salvage','Galaxy','Menus','Shop','Foundry','Path','Ship'].map(g=>'<optgroup label="'+g+'">'+GO_CAT.filter(x=>x[1]===g).map(x=>'<option value="'+x[0]+'"'+(x[0]===P.id?' selected':'')+'>'+esc(x[2])+'</option>').join('')+'</optgroup>').join('')+'</select></label>'
+    +'<label class="fld" style="flex:1 1 160px"><span>Button words</span><input class="inp" data-su="gl" maxlength="28" value="'+esc(s.gl)+'" placeholder="'+esc(P.d)+'" autocomplete="off"></label>'
+    +'<label class="fld" style="flex:1 1 100%"><span>Line at the ring (optional)</span><input class="inp" data-su="gn" maxlength="140" value="'+esc(s.gn)+'" placeholder="e.g. Set it to Lite" autocomplete="off"></label></div>'}
+  h+='<div class="facts"><button class="btn'+(s.busy?' busy':'')+'" data-act="supSend">'+ic('chat')+'Send'+(s.giftOn?' with gift':'')+(s.goOn?' with button':'')+'</button><span class="sub">They see it next time the game is open.</span></div></div></div>';
   return h}
 function supLoadThread(u){S.sup.loading=true;render();return Promise.all([DB.get('sup/'+u),DB.query('sup/'+u+'/m',{order:['at','asc'],limit:300})]).then(([th,r])=>{if(S.sup.open!==u)return;S.sup.thread=th;S.sup.msgs=r.map(x=>Object.assign({},x.data,{id:x.id}));S.sup.loading=false;
     if(S.sup.names[u]===undefined)DB.get('dn/'+u).then(d=>{S.sup.names[u]=d&&d.name||'';render()},()=>{});
     // opening it marks it answered-for (seen)
     if(th&&supUnread(th))return DB.update('sup/'+u,{seenAt:DB.serverTime()}).then(()=>{th.seenAt=Date.now();const row=S.sup.rows.find(x=>x.id===u);if(row)row.data.seenAt=Date.now()}).catch(()=>{})}).catch(e=>{S.sup.loading=false;toast(fsErr(e),'err')}).then(()=>{render();const L=$('#suMsgs');if(L)L.scrollTop=L.scrollHeight})}
 function supOpenWith(u){u=String(u||'').trim();if(!/^[A-Za-z0-9_-]{6,128}$/.test(u)){toast('That is not a uid','err');return}S.sup.open=u;S.sup.thread=null;S.sup.msgs=[];S.sup.text='';S.sup.giftOn=false;S.sup.gift=emptyGift();S.tab='support';try{history.replaceState(null,'','#support')}catch(e){}window.scrollTo(0,0);return supLoadThread(u)}
-function supSend(){const s=S.sup,u=s.open;if(!u||s.busy)return;const t=s.text.trim();const g=s.giftOn?giftClean(s.gift):null;const hasG=g&&giftText(g);
-  if(!t&&!hasG){toast('Write a message or add a gift','err');return}
+function supSend(){const s=S.sup,u=s.open;if(!u||s.busy)return;const t=s.text.trim();const g=s.giftOn?giftClean(s.gift):null;const hasG=g&&giftText(g);const P=s.goOn?GO_BY[s.go]:null;
+  if(!t&&!hasG&&!P){toast('Write a message or add a gift','err');return}
   if(g){for(const f of GF){const v=g[f.k];if(v<0||v>f.max){toast(f.n+': 0 to '+f.max,'err');return}}}
   const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const ts=DB.serverTime();const msg={from:'dev',t:t.slice(0,1500),at:ts,seen:false,got:false};if(hasG)msg.gift=g;
-  const thData={dAt:ts,dLast:(t||'A gift: '+giftText(g)).slice(0,120),seenAt:ts};
+  if(P){msg.go=P.id;msg.gl=(s.gl.trim()||P.d).slice(0,28);if(s.gn.trim())msg.gn=s.gn.trim().slice(0,140)}
+  const thData={dAt:ts,dLast:(t||(hasG?'A gift: '+giftText(g):'Take me there: '+P.n)).slice(0,120),seenAt:ts};
   s.busy=true;render();
-  return DB.batch([{op:'set',path:'sup/'+u+'/m/'+id,data:msg},{op:'merge',path:'sup/'+u,data:thData}]).then(()=>{s.text='';s.giftOn=false;s.gift=emptyGift();s.busy=false;toast(hasG?'Sent, with the gift':'Sent');return Promise.all([supLoadThread(u),load(['sup'])])},e=>{s.busy=false;render();toast(fsErr(e),'err')})}
+  return DB.batch([{op:'set',path:'sup/'+u+'/m/'+id,data:msg},{op:'merge',path:'sup/'+u,data:thData}]).then(()=>{s.text='';s.giftOn=false;s.gift=emptyGift();s.goOn=false;s.gl='';s.gn='';s.busy=false;toast(hasG?'Sent, with the gift':P?'Sent, with the button':'Sent');return Promise.all([supLoadThread(u),load(['sup'])])},e=>{s.busy=false;render();toast(fsErr(e),'err')})}
 Object.assign(ACT,{
   supOpen:el=>supOpenWith(el.dataset.v),supWith:el=>supOpenWith(el.dataset.v),
   supBack:()=>{S.sup.open=null;render();load(['sup'])},supReload:()=>load(['sup']),supRefresh:()=>supLoadThread(S.sup.open),
@@ -2655,10 +2668,13 @@ document.addEventListener('input',e=>{const el=e.target,f=el.dataset&&el.dataset
   if(f==='q'){s.q=el.value;clearTimeout(s.qT);s.qT=setTimeout(()=>{const k=nameKey(s.q);if(!k||k.length<1){s.res=[];const b=$('#suRes');if(b)b.innerHTML=supResHTML();return}
     DB.query('dn',{where:[['key','>=',k],['key','<=',k+'']],order:['key','asc'],limit:8}).then(r=>{s.res=r;const b=$('#suRes');if(b)b.innerHTML=supResHTML()},()=>{})},220);return}
   if(f==='text'){s.text=el.value;return}
+  if(f==='gl'){s.gl=el.value;return}
+  if(f==='gn'){s.gn=el.value;return}
   if(f==='bN'){s.bN=el.value;return}
   if(/^g\./.test(f)){s.gift[f.slice(2)]=el.value===''?0:+el.value;return}});
 document.addEventListener('change',e=>{const el=e.target,f=el.dataset&&el.dataset.su;if(!f)return;const s=S.sup;
-  if(f==='giftOn'){s.giftOn=el.checked;render()}else if(f==='bId'){s.bId=el.value}});
+  if(f==='giftOn'){s.giftOn=el.checked;render()}else if(f==='bId'){s.bId=el.value}
+  else if(f==='goOn'){s.goOn=el.checked;render()}else if(f==='go'){const old=GO_BY[s.go];s.go=el.value;if(old&&s.gl===old.d)s.gl='';render()}});
 // conversations stay fresh while you look at them
 setInterval(()=>{if(document.hidden||!S.admin||S.tab!=='support')return;const a=document.activeElement;
   if(S.sup.open){if(S.sup.loading||S.sup.busy)return;Promise.all([DB.get('sup/'+S.sup.open),DB.query('sup/'+S.sup.open+'/m',{order:['at','asc'],limit:300})]).then(([th,r])=>{const M=r.map(x=>Object.assign({},x.data,{id:x.id}));
