@@ -14,7 +14,7 @@
 (function(root){
 'use strict';
 const DAY=864e5,HOUR=36e5,MIN=6e4;
-const DEF={on:false,seed:'of',max:400,mj:.2,churn:.03,hsP:.25,hsD:[3,35],spread:1,
+const DEF={on:false,seed:'of',max:400,mj:.2,sp:1,wd:[1,1,1,1,1,1,1],days:{},dnS:.75,churn:.03,hsP:.25,hsD:[3,35],spread:1,
   rec:{on:true,d:[14,21],b:[.01,.04],cap:.08},segs:[],ov:{},man:[],tiers:{}};
 // kinds of players: minutes a day, skill (where they sit among real players with the same minutes), how often they skip
 // a day, the days of the week (Monday first: how much of their usual time they play), and how many of the new ones are this kind
@@ -44,10 +44,21 @@ function cfgOf(c){if(c&&c.__C)return c;const C=Object.assign({},DEF,c||{});C.rec
   Object.defineProperty(C,'__C',{value:1});return C}
 
 /* ---------- names ---------- */
+// the names list (the Command Center can replace it: cfg.names). Each gets the next one free, in the order they join.
+const NAMES=["Kaden22","ZeroGravity","tommyb","Nightowl","lilmoth","Sleepyhead","notkevin","Caffeinated","PotatoKing","Big Mike","Space Cowboy","Lazy Pilot","Nyx","Reno","Juno","ash.k","the_real_dan","mo_bee","MoonPie","GalaxyGus","CometChaser","Vortexx","Zephyr","Hollow","DeadEye","Mav","Kraken","StarDust","Rocketman","spacejunk","Orbit Ollie","lunarlily","marsbar","Pluto","Astro Andy","cosmic.carl","Nebula Nate","jess m","Bryce","hayden.w","Tyler_J","Mason11","Ethan R","Avery","sammie","Kenzie","jojo","Lexi","Gabe","Dylan","CJ Rocks","Big Al","Uncle Bob","MrMiner","Captain Kyle","Sgt Rex","Admiral Pip","The Grinder","Ore Hunter","Iron Will","Ironclad","Stone Cold","Rock Hound","Pebble","Boulder","Crater","Quarry","Drillbit","Pickaxe Pete","Copper Kid","Silver Fox","Platinum","Titanium","Cobalt","Nickel","Zinc","Quartz","Obsidian","Onyx","Garnet","Jasper","Amber","Ruby Rose","Jade","Opal","Topaz","Sapphire","Diamond Dave","Crystal Clear","Gemstone","Glowworm","Firefly","Lightning Bug","Sparky","Blaze","Inferno","Ember","Ashes","Smokey","Frosty","Icicle","Snowball","Blizzard","Hailstorm","Thunder","Stormy","Tornado","Cyclone","Tsunami","Riptide","Undertow","Driftwood","Seaweed","Coral","Pebbles","Sandy","Dune","Mirage","Oasis","Nomad","Wanderer","Drifter","Rover","Trekker","Voyager1","Pathfinder","Scout","Hunter S","Tracker","Seeker","Finder","Keeper","Warden","Sentinel","Guardian","Watchman","Lookout","Outpost","Basecamp","Homebase","Mothership","Starship","Spaceship","Rocket Rae","Jetpack","Hoverboard","Laserbeam","Photon","Proton","Neutron","Electron","Quark","Gluon","Boson","Fermion","Plasma","Fusion","Fission","Reactor","Turbine","Piston","Gearbox","Cogwheel","Sprocket","Widget","Gadget","Gizmo","Doohickey","Thingamajig","Noodle","Dumpling","Pretzel","Waffles","Pancake","Biscuit","Muffin","Cupcake","Brownie","Cookie","Snickerdoodle","Gumdrop","Jellybean","Marshmallow","Toast","Bagel","Nacho","Burrito","Churro","Salsa","Guac","Meatball","Pepperoni","Mozzarella","Cheddar","Gouda","Brie","Feta","Ramen","Sushi","Wasabi","Tofu","Kimchi","Boba","Matcha","Espresso","Latte","Mocha","Frappe","Chai","Cocoa","Sprinkles","Glitter","Confetti","Balloon","Kazoo","Banjo","Ukulele","Tuba","Trombone","Drumroll","Cymbal","Tambourine","Maracas","Harmonica","Accordion","Bagpipes","Vinyl","Cassette","Joystick","Pixel Pat","8bit Ben","Retro Rob","Arcade Amy","Glitchy","Laggy","Buffering","Loading","Respawn","Checkpoint","Level Up","not a noob","ProMax","Tryhard","Sweaty","Casual Cal","AFK Andy","BRB","GG ez","gg wp","nice try","bruh","dawg","homie","buddy","chief","boss","champ","slugger","ace","hotshot","Bandit","Outlaw","Desperado","Gunslinger","Sheriff","Deputy","Marshal","Wrangler","Rodeo","Lasso","Spurs","Saddle","Stallion","Mustang","Bronco","Colt","Pony","Thoroughbred","Clydesdale","Unicorn","Pegasus","Griffin","Phoenix","Dragon","Wyvern","Hydra","Basilisk","Chimera","Minotaur","Cyclops","Centaur","Satyr","Nymph","Pixie","Sprite","Goblin","Gremlin","Troll","Ogre","Yeti","Bigfoot","Sasquatch","Nessie","Chupacabra","Mothman","Jackalope","Wendigo","Banshee","Specter","Phantom","Wraith","Shade","Ghoul","Zombie","Mummy","Vampire","Werewolf","Lord Fluffy","Lady Luck","Sir Lancelot","Queen Bee","Knight","Rook","Pawn","Checkmate","Stalemate","Gambit","Endgame","Castle","Fortress","Citadel","Bastion","Rampart","Bulwark","Barricade","Bunker","Trench","Foxhole","Crowsnest","Lighthouse","Beacon","Signal","Morse","Radar","Sonar","Laser","Phaser","Blaster","Raygun","Buster","Basher","Smasher","Crusher","Breaker","Wrecker","Demolisher","Bulldozer","Excavator","Backhoe","Forklift","Crane","Hoist","Winch","Pulley","Lever","Fulcrum","Wedge","Bolt","Rivet","Hammer","Wrench","Pliers","Chisel","Drill Sergeant","Sawdust","Lumberjack","Timber","Oakley","Maple","Willow","Birch","Aspen","Cedar","Pine","Spruce","Juniper","Sage","Basil","Thyme","Rosemary","Mint","Clover","Ivy","Fern","Moss","Lichen","Mushroom","Truffle","Acorn","Chestnut","Hazel","Walnut","Pecan","Almond","Cashew","Pistachio","Peanut","Butterbean","Sweetpea","Pumpkin","Squash","Zucchini","Turnip","Radish","Parsnip","Broccoli","Carrot Top","Garlic","Ginger","Jalapeno","Habanero","Paprika","Cayenne","Cinnamon","Nutmeg","Vanilla","Caramel","Butterscotch","Toffee","Fudge","Nougat","Truffles","Praline","Bonbon","Lollipop","Gumball","Jawbreaker","Licorice","Taffy","jordan_14","kaylee.b","xavier09","maddie77","itsjustmatt","ryanplays","liam.ok","ellie_v","nate.dog","brookeyy","zachattack","ceejay","beccaboo","jakeyboy","mattyice","davey g","noahsark","ollie.o","emmaaa","gracie_lou","hannahbanana","coopercat","jaxon","Lincoln","bennyboo","sophie.r","aaronm","chloe22","izzy","calebb","lukey","evie.j","ryry","ty.go","mikey_c","joshh","seanny","kev o","andrew.p","nickk","alexis","jayden3","brodie","kai.x","leo.t","milo","finn","oscar","archie","teddy","henry v","jack.m","charlie b","freddie","alfie","harvey","reggie","ronnie","stevo","dazza","gazza","shazza","macca","robbo","johnno","tommo","bennett","whitney","paige.s","tori","molly","daisy","poppy","rosie","lilly.p","amelia","isla","ava j","mia.x","zara","nina","gemma","leah","kayla","jenna","tessa","erin","shannon","kelsey","brianna","destiny","jasmine","tiana","nia","aaliyah","imani","jada","kiara","mariah","xo.nat","carlos v","diego.m","mateo","santi","lucia","camila","valeria","pablo","javi","nico","andres","rafa","luis g","jorge","marco","gianni","enzo","luca","matteo","sven","lars","nils","bjorn","erik","anders","pieter","jens","kofi","kwame","tunde","chidi","emeka","ade","yusuf","omar","zayd","hamza","amir","reza","arjun","rohan","ravi","nikhil","sanjay","priya","anjali","kenji","hiro","yuki","sora","ren","akira","minjun","jiho","seo","wei","jun","mei","lin","hao","duc","linh","thao"];
 const NM_A=['Nova','Shadow','Ghost','Blaze','Frost','Viper','Pixel','Rogue','Echo','Drift','Comet','Astro','Zero','Volt','Onyx','Cosmo','Orion','Lunar','Solar','Storm','Raven','Wolf','Hex','Jinx','Nyx','Kai','Zed','Ash','Rex','Ace','Max','Neo','Sky','Ion','Flux','Dash','Bolt','Rift','Vex','Grim','Mav','Kilo','Juno','Atlas','Titan','Ember','Sable','Cyan','Mint','Rook','Fang','Byte','Glitch','Sly','Duke','Ozzy','Taco','Mango','Pickle','Noodle','Biscuit','Waffle','Bean','Moose','Panda','Otter','Koala','Gecko','Yeti','Kraken','Golem','Mantis','Hawk','Lynx','Puma','Cobra','Raptor','Falcon','Crow','Bear','Fox','Tiger','Shark','Orca'];
 const NM_B=['Rider','Hunter','Miner','Pilot','Runner','King','Lord','Boss','Master','Slayer','Smith','Walker','Breaker','Maker','Star','Fire','Blade','Storm','Wing','Heart','Born','Fall','Light','Byte','Core','Rock','Haul','Drop','Forge','Zone','Craft','Dust','Moon','Sun','Void','Wave','Jet','Gear','Bit','Bot'];
 const NM_F=['jake','tyler','mia','emma','noah','liam','ava','zoe','ethan','mason','lucas','chloe','ella','owen','caleb','ryan','kyle','josh','matt','nick','sam','alex','jordan','taylor','cole','dylan','logan','hunter','gavin','brady','luis','carlos','diego','maria','sofia','andre','marcus','derek','trey','jay','tj','cj','bri','kat','lexi','abby','nate','ben','will','drew','evan','sean','tony','vince','mike','dan','chris','zach','luke','isaac'];
 const NM_S=['gaming','plays','yt','x','tv','irl','jr','sr','official','99','69','420','01','07','13','21','23','24','88','777'];
+function nfold(n){return String(n||'').toLowerCase().replace(/[ _.-]/g,'')}
+function nameList(C){const L=(Array.isArray(C.names)&&C.names.length?C.names:NAMES).filter(okName);const key=C.seed+'|names|'+L.length;
+  return L.map((n,i)=>({n,r:rnd(key,i)})).sort((a,b)=>a.r-b.r).map(x=>x.n)}
+// who has a name (the rest show their callsign, like real players who never picked one), and which one
+function nameAll(C,L){const taken=Object.assign({},(C.cal&&C.cal.taken)||{});for(const k in C.ov){const o=C.ov[k];if(o&&o.n)taken[nfold(o.n)]=1}
+  const P=nameList(C);let p=0;
+  for(const b of L){const o=C.ov[b.id]||{};if(o.n){b.dn=String(o.n).slice(0,16);continue}if(rnd(b.id,'hasdn')>=(C.dnS??.75)){b.dn='';continue}
+    while(p<P.length&&taken[nfold(P[p])])p++;
+    if(p<P.length){b.dn=P[p];taken[nfold(P[p])]=1;p++}else{const n=makeName(b.id,taken);b.dn=n;taken[nfold(n)]=1}}}
 function okName(n){return n.length>=3&&n.length<=16&&/^[A-Za-z0-9]([A-Za-z0-9 _.-]*[A-Za-z0-9])?$/.test(n)&&!/[ _.-][ _.-]/.test(n)
   &&!/(admin|moderator|pixelsnap|orbitalforge|official|support|staff|developer|dev)/i.test(n.replace(/[ _.-]/g,''))}
 function makeName(id,taken){const R=k=>rnd(id,'nm',k);const pick=(L,k)=>L[Math.floor(R(k)*L.length)];
@@ -91,19 +102,23 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
       let sg=s;if(s.mix){const L=[];for(const [k,c] of Object.entries(s.mix))for(let j=0;j<(c|0);j++)L.push(k);
         const T=L.map((k,j)=>({k,r:rnd(key,'mx',j)})).sort((a,b)=>a.r-b.r).map(x=>x.k);sg=Object.assign({},s,{tiers:T})}
       for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,sg))}}
+    else if(s.k==='week'){const n0=Math.max(0,+s.n||0),g=+s.g||0;let i=0;
+      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(n0*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
+        for(let j=0;j<n;j++,i++){let t=ws+rnd(key,i,'t')*7*DAY;t=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(t<ws)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,s))}}}
     else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
       for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;let tt=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
         if(tt<end&&tt<=until)out.push(mk(C,key,i,tt,null,s))}}}
   out.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
   const L=out.slice(0,Math.max(0,C.max|0));
   for(const m of C.man)if(m&&m.id&&m.born<=until)L.push(mk(C,'man',m.id,m.born,m));
+  L.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));nameAll(C,L);
   const res=[];
   for(const b of L){const o=C.ov[b.id]||{};if(o.del)continue;if(o.tier&&C.tiers[o.tier])b.tier=o.tier;if(!C.tiers[b.tier])b.tier=tierPick(C,b.id);shape(C,b);
     if(o.q!=null)b.q=clamp(+o.q,.01,.99);if(o.mpd!=null)b.mpd=clamp(+o.mpd,0,600);if(o.skip!=null)b.skip=clamp(+o.skip,0,.95);if(Array.isArray(o.wd)&&o.wd.length===7)b.wd=o.wd.map(x=>Math.max(0,+x||0));
     if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
     if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;if(o.hs!=null)b.hs=+o.hs;
     if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
-    b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj].join('|');res.push(b)}
+    b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
   return res}
 
 /* ---------- when they play ---------- */
@@ -112,7 +127,8 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
 function dayOf(C,b,d){const d0=dIdx(b.born);if(d<d0)return null;if(b.stop&&dStart(d)>=b.stop)return null;if((d-d0)/7>=b.life)return null;
   const set=b.days&&b.days[dKey(d)];if(set!=null&&!(+set>0))return null;
   if(set==null&&rnd(b.id,'d',d,'sk')<b.skip)return null;
-  let m=b.mpd*(1+(rnd(b.id,'d',d,'j')*2-1)*C.mj)*(set!=null?+set:(b.wd[wdOf(d)]??1))*(b.sp??1);m=clamp(m,0,900);if(!(m>=1))return null;
+  const all=C.days&&C.days[dKey(d)];if(all!=null&&!(+all>0))return null;
+  let m=b.mpd*(1+(rnd(b.id,'d',d,'j')*2-1)*C.mj)*(set!=null?+set:(b.wd[wdOf(d)]??1))*(b.sp??1)*(+C.sp>=0?+C.sp:1)*(all!=null?+all:((C.wd&&C.wd[wdOf(d)])??1));m=clamp(m,0,900);if(!(m>=1))return null;
   const f=.3+rnd(b.id,'d',d,'f')*.3;const s0=dStart(d);const a=s0+b.h1*HOUR+(rnd(b.id,'d',d,'o1')*2-1)*45*MIN,c=s0+b.h2*HOUR+(rnd(b.id,'d',d,'o2')*2-1)*60*MIN;
   return [[a,m*f],[c,m*(1-f)]]}
 function sesMin(s,b,t){let m=0;for(const [a,len] of s){if(a<b.born)continue;m+=clamp((t-a)/MIN,0,len)}return m}
@@ -154,7 +170,7 @@ function num(C,cal,b,f,M){const v=cv(cal,f,M,qk(C,b,f));return isFinite(v)&&v>0?
 function pickW(L,r){if(!Array.isArray(L)||!L.length)return '';let s=0;for(const x of L)s+=x[1];let u=r*s;for(const x of L){u-=x[1];if(u<=0)return x[0]}return L[L.length-1][0]}
 function look(cfg,cal,b){const C=cfgOf(cfg);const o={};const cs=(root.RVC&&RVC.cs)||[40,40];
   o.c1=Math.floor(rnd(b.id,'c1')*cs[0]);o.c2=Math.floor(rnd(b.id,'c2')*cs[1]);o.n=Math.floor(rnd(b.id,'cn')*100);
-  const dnS=cal&&cal.dnS!=null?cal.dnS:.75;if(b.n)o.dn=b.n;else if(rnd(b.id,'hasdn')<dnS)o.dn=makeName(b.id,cal&&cal.taken);
+  if(b.n)o.dn=b.n;else if(b.dn)o.dn=b.dn;
   const th=b.th!=null?b.th:pickW(cal&&cal.th,rnd(b.id,'th'));if(th&&th!=='-')o.th=th;
   const pq=b.pq!=null?b.pq:pickW(cal&&cal.pq,rnd(b.id,'pq'));if(pq&&pq!=='-')o.pq=pq;
   return o}
@@ -238,5 +254,5 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
   if(opt.th)cal.th=opt.th;if(opt.pq)cal.pq=opt.pq;if(opt.dnS!=null)cal.dnS=opt.dnS;if(opt.taken)cal.taken=opt.taken;if(opt.mpd)cal.mpd=opt.mpd;
   return cal}
 
-root.RVC={famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
