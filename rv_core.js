@@ -14,8 +14,16 @@
 (function(root){
 'use strict';
 const DAY=864e5,HOUR=36e5,MIN=6e4;
-const DEF={on:false,seed:'of',max:400,mpd:[50,60],mj:12,skip:.18,churn:.03,hsP:.25,hsD:[3,35],spread:1,
-  rec:{on:true,d:[14,21],b:[.01,.04],cap:.08},segs:[],ov:{}};
+const DEF={on:false,seed:'of',max:400,mj:.2,churn:.03,hsP:.25,hsD:[3,35],spread:1,
+  rec:{on:true,d:[14,21],b:[.01,.04],cap:.08},segs:[],ov:{},man:[],tiers:{}};
+// kinds of players: minutes a day, skill (where they sit among real players with the same minutes), how often they skip
+// a day, the days of the week (Monday first: how much of their usual time they play), and how many of the new ones are this kind
+const TIERS={
+  casual:{n:'Casual',mpd:[20,35],q:[.15,.5],skip:.3,wd:[1,1,1,1,1,1.2,1.2],w:35},
+  regular:{n:'Regular',mpd:[45,60],q:[.3,.7],skip:.18,wd:[1,1,1,1,1,1,1],w:35},
+  weekend:{n:'Weekend warrior',mpd:[30,40],q:[.3,.65],skip:.15,wd:[.35,.35,.35,.35,.7,2.6,2.6],w:15},
+  grinder:{n:'Grinder',mpd:[90,150],q:[.5,.85],skip:.08,wd:[1,1,1,1,1,1.1,1.1],w:10},
+  pro:{n:'Top player',mpd:[60,90],q:[.86,.97],skip:.1,wd:[1,1,1,1,1,1,1],w:5}};
 // the numbers a world entry carries (and two made from the Survival record: sw wave, ss seconds)
 const WF=['xp','cr','gv','pr','mi','as','me','sh','bf','ct','co','re','rv','sm','cf','fg','dy','cl','sw','ss','ot','dd','rb','hu','ha','bh','cb','lv'];
 const WW=['xp','ha','rb','fg'];
@@ -29,7 +37,9 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function gauss(a,b){return Math.sqrt(-2*Math.log(Math.max(1e-9,a)))*Math.cos(6.283185*b)}
 const AB='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 function uidOf(k){let s='';for(let i=0;i<28;i++)s+=AB[h32(k+'#'+i)%62];return s}
-function cfgOf(c){const C=Object.assign({},DEF,c||{});C.rec=Object.assign({},DEF.rec,(c&&c.rec)||{});C.ov=C.ov||{};C.segs=Array.isArray(C.segs)?C.segs:[];return C}
+function cfgOf(c){if(c&&c.__C)return c;const C=Object.assign({},DEF,c||{});C.rec=Object.assign({},DEF.rec,(c&&c.rec)||{});C.ov=C.ov||{};C.segs=Array.isArray(C.segs)?C.segs:[];C.man=Array.isArray(C.man)?C.man:[];
+  const T={};const ct=(c&&c.tiers)||{};for(const k of Object.keys(TIERS).concat(Object.keys(ct)))if(!T[k]&&!(ct[k]&&ct[k].del))T[k]=Object.assign({},TIERS[k]||{n:k,mpd:[45,60],q:[.3,.7],skip:.18,wd:[1,1,1,1,1,1,1],w:0},ct[k]||{});C.tiers=T;
+  Object.defineProperty(C,'__C',{value:1});return C}
 
 /* ---------- names ---------- */
 const NM_A=['Nova','Shadow','Ghost','Blaze','Frost','Viper','Pixel','Rogue','Echo','Drift','Comet','Astro','Zero','Volt','Onyx','Cosmo','Orion','Lunar','Solar','Storm','Raven','Wolf','Hex','Jinx','Nyx','Kai','Zed','Ash','Rex','Ace','Max','Neo','Sky','Ion','Flux','Dash','Bolt','Rift','Vex','Grim','Mav','Kilo','Juno','Atlas','Titan','Ember','Sable','Cyan','Mint','Rook','Fang','Byte','Glitch','Sly','Duke','Ozzy','Taco','Mango','Pickle','Noodle','Biscuit','Waffle','Bean','Moose','Panda','Otter','Koala','Gecko','Yeti','Kraken','Golem','Mantis','Hawk','Lynx','Puma','Cobra','Raptor','Falcon','Crow','Bear','Fox','Tiger','Shark','Orca'];
@@ -53,46 +63,73 @@ function makeName(id,taken){const R=k=>rnd(id,'nm',k);const pick=(L,k)=>L[Math.f
   return 'Pilot'+Math.floor(rnd(id,'nmx')*9000+1000)}
 
 /* ---------- who's here ---------- */
-// an hour of the day (UTC) when people in the Americas are up: mostly afternoon and evening there
-function hourOf(k){for(let t=0;t<16;t++){const h=rnd(k,'h',t)*24;const w=.15+Math.exp(-Math.pow(((h-23.5+36)%24-12)/4.2,2)/2);if(rnd(k,'ha',t)<w)return h}return 23}
-function mk(C,key,i,born){const R=a=>rnd(key,i,a);const id=uidOf(C.seed+'|'+key+'|'+i);
-  // skill: most in the middle, a few strong ones, a few beginners
-  const s=R('qs');let q=s<.12?.84+R('q1')*.14:s<.25?.06+R('q2')*.2:.25+R('q3')*.55;
-  const mpd=C.mpd[0]+R('m')*Math.max(0,C.mpd[1]-C.mpd[0]);
-  const skip=clamp(C.skip*(.4+R('sk')*1.2),0,.85);
-  const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9; // weeks they keep playing
-  const hs=R('hs')<C.hsP?C.hsD[0]+R('hd')*Math.max(0,C.hsD[1]-C.hsD[0]):0;               // days already played, if any
-  const h1=(hourOf(id+'a')+24)%24,h2=(h1+3+R('g')*5)%24;
-  return {id,key,i,born,q,mpd,skip,life,hs,h1,h2,sal:.55+R('sal')*.4}}
+// the days are New York days (UTC-5): what a "Saturday" or "Dec 12" means in the Command Center
+const ET=5*HOUR;
+function dIdx(t){return Math.floor((t-ET)/DAY)}
+function dStart(d){return d*DAY+ET}
+function wdOf(d){return (new Date(d*DAY).getUTCDay()+6)%7}
+function dKey(d){return new Date(d*DAY).toISOString().slice(0,10)}
+// an hour of their day (New York time) when people play: mostly afternoon and evening
+function hourOf(k){for(let t=0;t<16;t++){const h=rnd(k,'h',t)*24;const w=.12+Math.exp(-Math.pow(h-19.5,2)/(2*4.2*4.2));if(rnd(k,'ha',t)<w)return h}return 19}
+function tierPick(C,k){const L=Object.entries(C.tiers).filter(([,t])=>(t.w||0)>0);if(!L.length)return Object.keys(C.tiers)[0]||'regular';const s=L.reduce((a,[,t])=>a+t.w,0);let u=rnd(k,'tier')*s;for(const [id,t] of L){u-=t.w;if(u<=0)return id}return L[L.length-1][0]}
+// the dice each one is made of (what their tier then turns into minutes, skill and so on)
+function mk(C,key,i,born,man){const R=a=>rnd(key,i,a);const id=man&&man.id||uidOf(C.seed+'|'+key+'|'+i);
+  const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9;      // weeks they keep playing
+  const hs=man?0:R('hs')<C.hsP?C.hsD[0]+R('hd')*Math.max(0,C.hsD[1]-C.hsD[0]):0;                                    // days already played, if any
+  const h1=hourOf(id+'a'),h2=h1+3+R('g')*5;
+  return {id,key,i,born,man:!!man,tier:man&&man.tier||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
+function shape(C,b){const T=C.tiers[b.tier]||C.tiers.regular||Object.values(C.tiers)[0];
+  b.mpd=T.mpd[0]+b.rm*Math.max(0,T.mpd[1]-T.mpd[0]);b.q=T.q[0]+b.rq*Math.max(0,T.q[1]-T.q[0]);b.skip=clamp(T.skip*(.6+b.rs*.8),0,.9);b.wd=T.wd||[1,1,1,1,1,1,1];b.sp=1;b.days={};b.ck=[]}
 function segsOf(C){return C.segs.slice().filter(s=>s&&s.t0>0).sort((a,b)=>a.t0-b.t0)}
 // everyone who has joined by `until` (sorted by when), with the Command Center's changes on top
 function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
   for(let si=0;si<S.length;si++){const s=S[si];const end=si+1<S.length?S[si+1].t0:Infinity;const key=s.id||('s'+s.t0);
     if(s.k==='ramp'){const n=Math.max(0,Math.min(1000,s.n|0)),d=Math.max(.05,+s.d||2);
-      for(let i=0;i<n;i++){let t=s.t0+rnd(key,i,'t')*d*DAY;const day=Math.floor(t/DAY);t=day*DAY+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t))}}
+      for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t))}}
     else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
-      for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;const day=Math.floor(t/DAY);let tt=day*DAY+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
+      for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;let tt=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
         if(tt<end&&tt<=until)out.push(mk(C,key,i,tt))}}}
   out.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
-  const L=out.slice(0,Math.max(0,C.max|0));const res=[];
-  for(const b of L){const o=C.ov[b.id];if(o){if(o.del)continue;if(o.q!=null)b.q=clamp(+o.q,.01,.99);if(o.mpd!=null)b.mpd=clamp(+o.mpd,0,600);if(o.skip!=null)b.skip=clamp(+o.skip,0,.95);
-      if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;if(o.hs!=null)b.hs=+o.hs}
-    res.push(b)}
+  const L=out.slice(0,Math.max(0,C.max|0));
+  for(const m of C.man)if(m&&m.id&&m.born<=until)L.push(mk(C,'man',m.id,m.born,m));
+  const res=[];
+  for(const b of L){const o=C.ov[b.id]||{};if(o.del)continue;if(o.tier&&C.tiers[o.tier])b.tier=o.tier;shape(C,b);
+    if(o.q!=null)b.q=clamp(+o.q,.01,.99);if(o.mpd!=null)b.mpd=clamp(+o.mpd,0,600);if(o.skip!=null)b.skip=clamp(+o.skip,0,.95);if(Array.isArray(o.wd)&&o.wd.length===7)b.wd=o.wd.map(x=>Math.max(0,+x||0));
+    if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
+    if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;if(o.hs!=null)b.hs=+o.hs;
+    if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
+    b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj].join('|');res.push(b)}
   return res}
 
 /* ---------- when they play ---------- */
-function dayOf(C,b,d){const d0=Math.floor(b.born/DAY);if(d<d0)return null;if(b.stop&&d*DAY>=b.stop)return null;if((d-d0)/7>=b.life)return null;
-  if(rnd(b.id,'d',d,'sk')<b.skip)return null;const m=clamp(b.mpd+(rnd(b.id,'d',d,'j')*2-1)*C.mj,5,600);if(!(m>0))return null;
-  const f=.3+rnd(b.id,'d',d,'f')*.3;const a=d*DAY+b.h1*HOUR+(rnd(b.id,'d',d,'o1')*2-1)*45*MIN,c=d*DAY+b.h2*HOUR+(rnd(b.id,'d',d,'o2')*2-1)*60*MIN;
+// a day: whether they play, and the two sittings (start, minutes). Their usual minutes, give or take, times that weekday's
+// rate, times their speed; a day the Command Center set (days: {"2026-12-12": 2}) plays at that rate whatever (0: not at all)
+function dayOf(C,b,d){const d0=dIdx(b.born);if(d<d0)return null;if(b.stop&&dStart(d)>=b.stop)return null;if((d-d0)/7>=b.life)return null;
+  const set=b.days&&b.days[dKey(d)];if(set!=null&&!(+set>0))return null;
+  if(set==null&&rnd(b.id,'d',d,'sk')<b.skip)return null;
+  let m=b.mpd*(1+(rnd(b.id,'d',d,'j')*2-1)*C.mj)*(set!=null?+set:(b.wd[wdOf(d)]??1))*(b.sp??1);m=clamp(m,0,900);if(!(m>=1))return null;
+  const f=.3+rnd(b.id,'d',d,'f')*.3;const s0=dStart(d);const a=s0+b.h1*HOUR+(rnd(b.id,'d',d,'o1')*2-1)*45*MIN,c=s0+b.h2*HOUR+(rnd(b.id,'d',d,'o2')*2-1)*60*MIN;
   return [[a,m*f],[c,m*(1-f)]]}
 function sesMin(s,b,t){let m=0;for(const [a,len] of s){if(a<b.born)continue;m+=clamp((t-a)/MIN,0,len)}return m}
-// minutes played by t (and the days they played on), from a running total kept per day
+// minutes played by t (and days played on), on today's settings, from a running total kept per day
 const MEMO=new Map();
-function memo(C,b){const k=b.id+'|'+b.born+'|'+b.mpd+'|'+b.skip+'|'+b.life+'|'+(b.stop||0)+'|'+C.mj;let m=MEMO.get(k);if(!m){m={d0:Math.floor(b.born/DAY),cm:[0],cd:[0]};MEMO.set(k,m);if(MEMO.size>5000)MEMO.clear()}return m}
-function upTo(C,b,m,d){while(m.d0+m.cm.length-1<d){const dd=m.d0+m.cm.length-1;const s=dayOf(C,b,dd);const n=s?sesMin(s,b,(dd+1)*DAY):0;m.cm.push(m.cm[m.cm.length-1]+n);m.cd.push(m.cd[m.cd.length-1]+(n>0?1:0))}}
-function mins(C,b,t){if(t<b.born)return 0;const m=memo(C,b);const d=Math.floor(t/DAY);upTo(C,b,m,d);const s=dayOf(C,b,d);return b.hs*b.mpd+m.cm[d-m.d0]+(s?sesMin(s,b,t):0)}
-function days(C,b,t){if(t<b.born)return 0;const m=memo(C,b);const d=Math.floor(t/DAY);upTo(C,b,m,d);const s=dayOf(C,b,d);return Math.round(b.hs*(1-b.skip))+m.cd[d-m.d0]+(s&&sesMin(s,b,t)>0?1:0)}
-function playing(C,b,t){const s=dayOf(C,b,Math.floor(t/DAY));if(!s)return false;for(const [a,len] of s)if(a>=b.born&&t>=a&&t<a+len*MIN)return true;return false}
+function memo(C,b){const k=b.id+'|'+b.born+'|'+b.sig;let m=MEMO.get(k);if(!m){m={d0:dIdx(b.born),cm:[0],cd:[0]};MEMO.set(k,m);if(MEMO.size>8000)MEMO.clear()}return m}
+// (a sitting can run past midnight: a day's total counts at the end of the next day)
+function upTo(C,b,m,d){while(m.d0+m.cm.length-1<d){const dd=m.d0+m.cm.length-1;const s=dayOf(C,b,dd);const n=s?sesMin(s,b,dStart(dd+2)):0;m.cm.push(m.cm[m.cm.length-1]+n);m.cd.push(m.cd[m.cd.length-1]+(n>0?1:0))}}
+function raw(C,b,t){if(t<b.born)return [0,0];const m=memo(C,b);const d=dIdx(t);const d1=Math.max(m.d0,d-1);upTo(C,b,m,d1);
+  // the days before yesterday are whole; yesterday and today count as far as t
+  let M=m.cm[d1-m.d0],D=m.cd[d1-m.d0];for(const dd of [d-1,d]){if(dd<m.d0)continue;const s=dayOf(C,b,dd);const n=s?sesMin(s,b,t):0;M+=n;if(n>0)D++}
+  return [b.hs*b.mpd+M,Math.round(b.hs*(1-b.skip))+D]}
+// a change in the Command Center keeps what they had: ck = [[when, minutes then, days then], ...]; after the last one they
+// go on at today's settings; before it, today's schedule is stretched to land on each checkpoint (never down, no jumps)
+function both(C,b,t){if(t<b.born)return [0,0];const ck=b.ck;const r=raw(C,b,t);if(!ck||!ck.length)return r;
+  let j=-1;for(let i=0;i<ck.length;i++)if(ck[i][0]<=t)j=i;
+  if(j===ck.length-1){const [T,M,D]=ck[j];const rT=raw(C,b,T);return [M+Math.max(0,r[0]-rT[0]),D+Math.max(0,r[1]-rT[1])]}
+  const A=j>=0?ck[j]:[b.born,0,0],B=ck[j+1];const ra=raw(C,b,A[0]),rb=raw(C,b,B[0]);
+  const u=k=>{const den=rb[k]-ra[k];const x=den>0?(r[k]-ra[k])/den:(t-A[0])/Math.max(1,B[0]-A[0]);return A[k+1]+(B[k+1]-A[k+1])*clamp(x,0,1)};return [u(0),Math.round(u(1))]}
+function mins(C,b,t){return both(C,b,t)[0]}
+function days(C,b,t){return both(C,b,t)[1]}
+function playing(C,b,t){for(const dd of [dIdx(t)-1,dIdx(t)]){const s=dayOf(C,b,dd);if(!s)continue;for(const [a,len] of s)if(a>=b.born&&t>=a&&t<a+len*MIN)return true}return false}
 function quit(C,b,t){if(b.stop&&t>=b.stop)return true;return (t-b.born)/(7*DAY)>=b.life}
 
 /* ---------- how far that gets you (what real players with that many minutes have) ---------- */
@@ -125,7 +162,8 @@ function weekOf(t){const d=new Date(t);const day=(d.getUTCDay()+6)%7;const th=ne
 // col: 'lb' | 'world' | 'sva' | 'ota' | 'lbw_2026_49' | 'svw_…' | 'otw_…' | 'worldw_…' | 'qsp/12/best'
 // cap: {key: the real top number} on the all-time boards: without a record they stay under it (each a little under)
 function capOf(cap,b,key,v){const c=cap&&cap[key];if(!(c>0)||!(v>0))return v;const lim=Math.floor(c*(.94+.05*rnd(b.id,key,'cap')));return Math.min(v,Math.max(0,lim))}
-function entry(cfg,cal,b,col,t,rec,cap){const C=cfgOf(cfg);if(t<b.born)return null;let m=/^(lbw|svw|otw|worldw)_(\d{4}_\d{2})$/.exec(col);let wk=null,w0=0,w1=0;
+function famOf(col){return col==='lb'?'lb':/^lbw_/.test(col)?'lbw':/^(svw_|otw_|sva$|ota$)/.test(col)?'sal':/^world/.test(col)?'world':/^qsp/.test(col)?'qsp':''}
+function entry(cfg,cal,b,col,t,rec,cap){const C=cfgOf(cfg);if(t<b.born)return null;if(b.hide&&b.hide[famOf(col)])return null;let m=/^(lbw|svw|otw|worldw)_(\d{4}_\d{2})$/.exec(col);let wk=null,w0=0,w1=0;
   if(m){wk=m[2];w0=weekStart(wk);w1=w0+7*DAY;if(t<w0||b.born>=w1)return null;t=Math.min(t,w1-1)}
   const M=mins(C,b,t);if(!(M>0))return null;const N=f=>num(C,cal,b,f,M);const R=k=>rec&&rec[k]||0;
   const xp=Math.max(Math.floor(N('xp')),R('xp'));const L=look(C,cal,b);
@@ -165,7 +203,7 @@ function recDue(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC
   else v=Math.max(Math.floor(cur)+1,Math.ceil(cur*(1+b)));
   if(key==='sv'){if(Math.floor(v/1e5)>Math.floor(top.v/1e5)+1)return null}else if(!SMALL[key]&&v>top.v*(1+RC.cap))return null;else if(SMALL[key]&&v>top.v+2)return null;
   // who: one of the strongest still playing (it's the same one on every phone)
-  const at0=last+wait;const live=bots.map(x=>({x,e:Math.max(at0,x.born+3*DAY)})).filter(o=>o.e<=t&&!quit(C,o.x,o.e)).sort((a,c)=>c.x.q-a.x.q||(a.x.id<c.x.id?-1:1)).slice(0,6);if(!live.length)return null;
+  const at0=last+wait;const live=bots.filter(x=>!x.noRec).map(x=>({x,e:Math.max(at0,x.born+3*DAY)})).filter(o=>o.e<=t&&!quit(C,o.x,o.e)).sort((a,c)=>c.x.q-a.x.q||(a.x.id<c.x.id?-1:1)).slice(0,6);if(!live.length)return null;
   const pk=live[Math.floor(rnd(key,last,'who')*live.length)];const who=pk.x,at=pk.e;const o={i:who.id,v,at};if(key==='xp'&&top.lv)o.lv=top.lv;if(key==='xp'&&top.pr!=null)o.pr=top.pr;return o}
 // each one's records, by key: {id: {xp: v, sv: v, qsp12: v, lv, pr}}
 function recMap(mems){const out={};for(const key in mems){const m=mems[key];if(!m||!m.r)continue;for(const x of m.r){const o=out[x.i]||(out[x.i]={});const f=/^qsp/.test(key)?key:key;o[f]=Math.max(o[f]||0,x.v||0);if(x.lv)o.lv=Math.max(o.lv||0,x.lv);if(x.pr!=null)o.pr=Math.max(o.pr||0,x.pr)}}return out}
@@ -194,5 +232,5 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
   if(opt.th)cal.th=opt.th;if(opt.pq)cal.pq=opt.pq;if(opt.dnS!=null)cal.dnS=opt.dnS;if(opt.taken)cal.taken=opt.taken;if(opt.mpd)cal.mpd=opt.mpd;
   return cal}
 
-root.RVC={capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
