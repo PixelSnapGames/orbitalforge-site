@@ -47469,20 +47469,27 @@ function mk(C,key,i,born,man,seg){const R=a=>rnd(key,i,a);const id=man&&man.id||
   const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9;      // weeks they keep playing
   const hs=0;                                                                                     // everyone starts from nothing: level 1, no prestige (Joe, Dec 7)
   const h1=hourOf(id+'a'),h2=h1+3+R('g')*5;
-  return {id,key,i,born,man:!!man,tier:man&&man.tier||(seg&&seg.tiers&&seg.tiers[i])||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
+  return {id,key,i,born,man:!!man,tier:man&&man.tier||(seg&&seg.tiers&&seg.tiers[i])||(seg&&seg.mix&&seg.k!=='ramp'?mixPick(seg.mix,id):null)||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
 function shape(C,b){const T=C.tiers[b.tier]||C.tiers.common||Object.values(C.tiers)[0];
   b.mpd=T.mpd[0]+b.rm*Math.max(0,T.mpd[1]-T.mpd[0]);b.q=T.q[0]+b.rq*Math.max(0,T.q[1]-T.q[0]);b.skip=clamp(T.skip*(.6+b.rs*.8),0,.9);b.wd=T.wd||[1,1,1,1,1,1,1];b.sp=1;b.days={};b.ck=[]}
 function segsOf(C){return C.segs.slice().filter(s=>s&&s.t0>0).sort((a,b)=>a.t0-b.t0)}
 // everyone who has joined by `until` (sorted by when), with the Command Center's changes on top
-function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
-  for(let si=0;si<S.length;si++){const s=S[si];const end=si+1<S.length?S[si+1].t0:Infinity;const key=s.id||('s'+s.t0);
+// a group's arrivals end: a campaign (co) when its own arrivals were stopped; an older group when the next older one starts
+// (Dec 7: campaigns run side by side; a group from before keeps ending where it did)
+function segEnd(S,si){const s=S[si];let end=Infinity;if(!s.co){for(let j=si+1;j<S.length;j++)if(!S[j].co){end=S[j].t0;break}}if(s.stop>0)end=Math.min(end,+s.stop);return end}
+function segKey(s){return s.id||('s'+s.t0)}
+// a steady campaign's weekly number for the week starting ws: changes made later only reach the weeks after them
+function segWeekN(s,ws){let v=Math.max(0,+s.n||0);if(Array.isArray(s.nc))for(const c of s.nc)if(c&&c[0]<=ws)v=Math.max(0,+c[1]||0);return v}
+function mixPick(mix,k){const L=Object.entries(mix||{}).filter(([,v])=>(+v||0)>0);if(!L.length)return null;const sum=L.reduce((a,[,v])=>a+(+v),0);let u=rnd(k,'tier')*sum;for(const [id,v] of L){u-=+v;if(u<=0)return id}return L[L.length-1][0]}
+function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];const SM={};for(const s of S)SM[segKey(s)]=s;
+  for(let si=0;si<S.length;si++){const s=S[si];if(s.del)continue;const end=segEnd(S,si);const key=segKey(s);
     if(s.k==='ramp'){const n=Math.max(0,Math.min(1000,s.n|0)),d=Math.max(.05,+s.d||2);
       // the kinds in this group, in a shuffled order (the same on every phone)
       let sg=s;if(s.mix){const L=[];for(const [k,c] of Object.entries(s.mix))for(let j=0;j<(c|0);j++)L.push(k);
         const T=L.map((k,j)=>({k,r:rnd(key,'mx',j)})).sort((a,b)=>a.r-b.r).map(x=>x.k);sg=Object.assign({},s,{tiers:T})}
       for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,sg))}}
-    else if(s.k==='week'){const n0=Math.max(0,+s.n||0),g=+s.g||0;let i=0;
-      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(n0*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
+    else if(s.k==='week'){const g=+s.g||0;let i=0;
+      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(segWeekN(s,ws)*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
         for(let j=0;j<n;j++,i++){let t=ws+rnd(key,i,'t')*7*DAY;t=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(t<ws)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,s))}}}
     else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
       for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;let tt=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
@@ -47497,6 +47504,7 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
     if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
     if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;
     if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
+    const sg=SM[b.key];if(sg){if(sg.sp!=null&&+sg.sp>=0)b.sp*=+sg.sp;if(sg.pause>0&&!(b.stop&&b.stop<sg.pause))b.stop=+sg.pause}
     b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
   return res}
 
@@ -47655,7 +47663,7 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
 function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
 function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
 
-root.RVC={recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
 
 /* =========================================================
@@ -47768,6 +47776,435 @@ async function popRec(key){const P=POPR[key]||(POPR[key]={at:0,p:null});if(P.p)r
 // every 10 minutes, and as soon as the server is there
 setInterval(()=>{try{popPatch();if(POP.patched)popLoad(false)}catch(e){}},5000);
 window.__pop={st:POP,bots:popBots,entries:popEntries,isBot:popIsBot,load:popLoad,raw:popRawRead,rec:popRec};
+
+/* =========================================================
+   1.25.8: BACK FROM A PLANET'S QUICK SALVAGE; LEAVING A PLANET; SPARKS IN AND OUT (Joe, Dec 7 14:59)
+   "when you enter quick salvage from a planet then exit it takes you back to the planet, the camera glitches out and
+   moves erratically, if you could make the exit more graceful, then when you click exit on the planet after exiting
+   quick salvage it makes the top down view of the planets offsetting, make sure its puts you in the center. Also if we
+   can add more visible particles on full graphics mode for entering and exiting planet focus mode"
+   What was wrong: QUIT played the Salvage Gate's way home (the galaxy pulled back into the gate, scaled up around it),
+   and 1.4 s later picked the planet: a resize snapped the camera to the whole system, then the focus spring flew all
+   the way across it and overshot. Picking the planet also measured the galaxy while the gate's effect still had it
+   scaled (and sometimes while the phone was still turning back upright), and leaving the planet later fitted the
+   system to that wrong size: off centre.
+   - QUIT (on the card after a run, or on Salvage's menu) when the Quick Salvage was started on a planet: the field
+     fades away and you're on that planet again, the camera drawing back out of its field onto it in one smooth move
+     (no gate, no spring, no snap). On Full graphics, bits of the field stream in toward the planet as you pull out.
+   - The galaxy is always measured without any effect's scaling on it; leaving a planet after the phone has turned
+     fits the system to the screen as it is now; and leaving a planet always ends on the whole system centred (if
+     anything left it off, it glides there).
+   - Full graphics: diving into a planet, streaks of light rush out past you and it lands with a burst of sparks and
+     two rings; leaving it, a ring of light closes on it and glowing motes in its colours swirl off it. Lite,
+     Animations off, Power saving and the phone's reduce motion: none of these (as before).
+   ========================================================= */
+const QX={from:null,busy:false,chk:0,lastG:null,stWas:'normal',cam:null};
+// Full graphics, with Animations on (Lite, Power saving and reduce motion draw none of the extra sparks)
+function qxFull(){try{if(typeof liteOn==='function'&&liteOn())return false;if(typeof pwrOn==='function'&&pwrOn())return false;
+    if(G&&G.settings&&G.settings.rm)return false;if(typeof ufCalm==='function'&&ufCalm())return false;return true}catch(e){return false}}
+function qxCalm(){try{return !!((G&&G.settings&&G.settings.rm)||(typeof ufCalm==='function'&&ufCalm()))}catch(e){return false}}
+
+/* ---------- the galaxy measured as it is, never as an effect has scaled it ---------- */
+function qxRaw(fn){const gal=document.getElementById('gal');const tr=gal&&gal.style.transform;if(tr)gal.style.transform='';try{return fn()}finally{if(tr)gal.style.transform=tr}}
+ufGalRect=function(){try{return qxRaw(()=>document.getElementById('gal').getBoundingClientRect())}catch(e){return null}};
+{const g0=ufGrab;ufGrab=function(){const a=arguments;return qxRaw(()=>g0.apply(this,a))}}
+{const r0=ufRoom;ufRoom=function(on,pre){const a=arguments;return qxRaw(()=>r0.apply(this,a))}}
+// leaving a planet after the phone has turned: what was measured before is out of date, so the room goes back at
+// once and the system is fitted to the screen as it is now
+{const f0=camFitSmooth;camFitSmooth=function(){try{if(document.body.classList.contains('upFocus')&&UF.rects&&(UF.vw!==innerWidth||UF.vh!==innerHeight)&&!ufMine(galSel)&&UF.st!=='normal')ufBack()}catch(e){}
+  return f0.apply(this,arguments)}}
+// leaving a planet for the whole system: it ends centred
+function qxFitCheck(){if(!QX.chk)return;if(performance.now()-QX.chk>2600){QX.chk=0;return}
+  try{if(galSel!=null||UF.st!=='normal'||curTab!=='galaxy'||galMode!=='system'||stack.length||camFx.dragging||camFx.pinching||camFx.follow!=null||QX.cam){QX.chk=0;return}
+    if(camFx.anim||UF.cam||(typeof CAMX!=='undefined'&&(CAMX.sysIn||CAMX.t))||(typeof SHK!=='undefined'&&SHK.on))return;
+    const T=camFitTarget();if(!T||!(T.z>0))return;QX.chk=0;
+    const off=Math.abs(cam.z/T.z-1)>.003||Math.abs(cam.x-T.x)*cam.z>1.5||Math.abs(cam.y-T.y)*cam.z>1.5;
+    if(off)camAnimTo(T,qxCalm()?1:420)}catch(e){QX.chk=0}}
+function qxTick(){requestAnimationFrame(qxTick);try{if(typeof UF==='undefined')return;const st=UF.st;
+    if((st==='focus'||st==='zoom'||st==='out')&&galSel!=null)QX.lastG=galSel;
+    if(st!==QX.stWas){const was=QX.stWas;QX.stWas=st;if(st==='normal'&&was!=='normal'&&galSel==null)QX.chk=performance.now()}
+    qxFitCheck()}catch(e){}}
+requestAnimationFrame(qxTick);
+
+/* ---------- the sparks (Full graphics): a layer just over the galaxy, under the card and the planet's keys ---------- */
+const QXP={cv:null,c:null,fx:[],raf:0,dp:1,W:0,H:0,r:null};
+function qxPal(g){try{if(typeof qspRgb==='function'&&PLANETS[g])return qspRgb(PLANETS[g].color||'#7cc4ff')}catch(e){}return [124,196,255]}
+function qxRgba(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+Math.max(0,Math.min(1,a)).toFixed(3)+')'}
+function qxLift(c,w){return [c[0]+(255-c[0])*w,c[1]+(255-c[1])*w,c[2]+(255-c[2])*w]}
+function qxCanvas(){const gal=document.getElementById('gal');if(!gal||!gal.parentNode)return null;let cv=QXP.cv;
+  if(!cv||!cv.isConnected){cv=document.createElement('canvas');cv.id='qxFx';cv.setAttribute('aria-hidden','true');gal.parentNode.insertBefore(cv,gal.nextSibling);QXP.cv=cv;QXP.c=cv.getContext('2d')}
+  const r=cv.getBoundingClientRect();const dp=Math.min(2,devicePixelRatio||1);const w=Math.max(1,Math.round(r.width*dp)),h=Math.max(1,Math.round(r.height*dp));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}QXP.dp=dp;QXP.W=r.width;QXP.H=r.height;QXP.r=r;return cv}
+function qxFxAdd(kind,g,o){if(g==null||!qxFull()||!QXD[kind])return;if(!qxCanvas())return;o=o||{};let a=null;try{a=chgAnchor(g)}catch(e){}if(!a)return;
+  const rnd=Math.random,diag=Math.hypot(QXP.W,QXP.H)||900;const e={kind,g,t0:performance.now(),ax:a.x,ay:a.y,R:a.R,col:qxPal(g),P:[],ms:900,o};
+  QXD[kind].make(e,a.R,diag,rnd);QXP.fx.push(e);if(!QXP.raf)QXP.raf=requestAnimationFrame(qxFxLoop)}
+function qxFxLoop(){QXP.raf=0;const cv=qxCanvas();if(!cv){QXP.fx=[];return}const c=QXP.c,dp=QXP.dp;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,QXP.W,QXP.H);
+  const now=performance.now();QXP.fx=QXP.fx.filter(e=>now-e.t0<e.ms);
+  for(const e of QXP.fx){let a=null;try{a=chgAnchor(e.g)}catch(x){}if(a){e.ax=a.x;e.ay=a.y;e.R=a.R}
+    try{QXD[e.kind].draw(c,e,e.ax-QXP.r.left,e.ay-QXP.r.top,(now-e.t0)/1000)}catch(x){}c.globalCompositeOperation='source-over';c.globalAlpha=1}
+  if(QXP.fx.length){QXP.raf=requestAnimationFrame(qxFxLoop);return}
+  try{cv.remove()}catch(x){}QXP.cv=null;QXP.c=null}
+// streaks in a few colours, each colour one path
+function qxLines(c,L,cols,lw){const P=cols.map(()=>new Path2D());for(const s of L){P[s.c].moveTo(s.x1,s.y1);P[s.c].lineTo(s.x2,s.y2)}c.lineCap='round';
+  for(let i=0;i<P.length;i++){c.strokeStyle=cols[i];c.lineWidth=lw[i];c.stroke(P[i])}}
+const qxIO=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const QXD={
+  // diving in: light rushing out past you, faster and faster (as the dive does), gone as it lands
+  dive:{make(e,R,diag,rnd){e.ms=(e.o.ms||480)+160;e.T=(e.o.ms||480)/1000;for(let i=0;i<110;i++)e.P.push({an:rnd()*6.283,r0:R*1.6+14+Math.pow(rnd(),.85)*diag*.45,c:(rnd()*3)|0})},
+    draw(c,e,x,y,t){const k=Math.min(1,t/e.T),E=k*k*k;const fade=t>e.T?Math.max(0,1-(t-e.T)/.16):1;const al=Math.min(1,k*3.5)*fade;if(al<=0)return;
+      const cols=[qxRgba([255,255,255],.9*al),qxRgba([150,238,255],.85*al),qxRgba(qxLift(e.col,.35),.9*al)];const L=[];
+      for(const p of e.P){const rh=p.r0*(1+6*E),rt=p.r0*(1+6*E*.62)-2;const ca=Math.cos(p.an),sa=Math.sin(p.an);L.push({x1:x+ca*rt,y1:y+sa*rt,x2:x+ca*rh,y2:y+sa*rh,c:p.c})}
+      c.globalCompositeOperation='lighter';qxLines(c,L,cols,[1.3+E*2.2,1.1+E*1.8,1.5+E*2.4])}},
+  // landing on it: a flash, two rings and a burst of sparks off its edge
+  land:{make(e,R,diag,rnd){e.ms=1250;for(let i=0;i<130;i++)e.P.push({an:rnd()*6.283,r0:R*(.92+rnd()*.14),v:170+rnd()*680,life:.45+rnd()*.75,c:(rnd()*3)|0,w:1.2+rnd()*2})},
+    draw(c,e,x,y,t){const R=e.R;c.globalCompositeOperation='lighter';
+      if(t<.32){const q=t/.32,gr=R*2.8+24;const g=c.createRadialGradient(x,y,R*.6,x,y,gr);g.addColorStop(0,qxRgba(qxLift(e.col,.6),.75*(1-q)));g.addColorStop(1,qxRgba(e.col,0));c.fillStyle=g;c.beginPath();c.arc(x,y,gr,0,6.283);c.fill()}
+      for(const [d,grow,w,cl] of [[0,R*2+170,3.6,[255,255,255]],[.07,R*1.4+100,2.6,qxLift(e.col,.25)]]){const tt=t-d;if(tt<0||tt>.7)continue;const q=tt/.7;const rr=R*1.05+(1-Math.exp(-tt*4.2))*grow;
+        c.strokeStyle=qxRgba(cl,.9*(1-q));c.lineWidth=w*(1-q)+.8;c.beginPath();c.arc(x,y,rr,0,6.283);c.stroke()}
+      const cols=[qxRgba([255,255,255],.95),qxRgba(qxLift(e.col,.3),.95),qxRgba([255,214,130],.9)];const B=[[],[],[]];
+      for(const p of e.P){if(t>p.life)continue;const f=1-Math.exp(-t*3.4);const r=p.r0+p.v*f/3.4,sp=p.v*Math.exp(-t*3.4);const tl=Math.max(1.5,sp*.045);const ca=Math.cos(p.an),sa=Math.sin(p.an);
+        B[p.c].push({x1:x+ca*(r-tl),y1:y+sa*(r-tl),x2:x+ca*r,y2:y+sa*r,a:Math.pow(1-t/p.life,1.2),w:p.w})}
+      c.lineCap='round';for(let i=0;i<3;i++){for(const s of B[i]){c.globalAlpha=s.a;c.strokeStyle=cols[i];c.lineWidth=s.w;c.beginPath();c.moveTo(s.x1,s.y1);c.lineTo(s.x2,s.y2);c.stroke()}}c.globalAlpha=1}},
+  // leaving it (Dec 7, 16:53: the white streaks read as "vertical lines" and the white sparks as stars shifting): glowing
+  // motes in the planet's colours and gold swirl off it, and a ring of light closes on it as the camera pulls away
+  leave:{make(e,R,diag,rnd){e.ms=1150;e.diag=diag;
+      const cs=[qxLift(e.col,.25),qxLift(e.col,.55),[255,206,120]];
+      for(let i=0;i<54;i++)e.P.push({an:rnd()*6.283,r0:R*(1.02+rnd()*.3),v:50+rnd()*190,w:(rnd()<.5?-1:1)*(1.4+rnd()*2.4),s:1.8+rnd()*2.2,life:.55+rnd()*.5,c:cs[(rnd()*3)|0],d:rnd()*.12})},
+    draw(c,e,x,y,t){const R=e.R;c.globalCompositeOperation='lighter';
+      // the ring closes on the planet, then a soft pulse where it lands
+      if(t<.55){const q=t/.55;const rr=R*1.15+(Math.min(e.diag*.42,R*6+220)-R*1.15)*(1-qxIO(q));c.strokeStyle=qxRgba(qxLift(e.col,.45),.7*Math.sin(Math.PI*Math.min(1,q*1.15)));c.lineWidth=3;c.beginPath();c.arc(x,y,rr,0,6.283);c.stroke()}
+      else if(t<.95){const q=(t-.55)/.4;const gr=R*2.2+18;const g=c.createRadialGradient(x,y,R*.7,x,y,gr);g.addColorStop(0,qxRgba(qxLift(e.col,.5),.5*(1-q)));g.addColorStop(1,qxRgba(e.col,0));c.fillStyle=g;c.beginPath();c.arc(x,y,gr,0,6.283);c.fill()}
+      for(const p of e.P){const tt=t-p.d;if(tt<0||tt>p.life)continue;const k=tt/p.life;const r=p.r0+p.v*(1-Math.exp(-2.4*tt))/2.4;const an=p.an+p.w*tt*(1-.35*tt);
+        const px=x+Math.cos(an)*r,py=y+Math.sin(an)*r;const a=Math.pow(1-k,1.3)*Math.min(1,tt/.06);const sz=p.s*(1-.3*k);
+        const g=c.createRadialGradient(px,py,0,px,py,sz*3.2);g.addColorStop(0,qxRgba(p.c,.95*a));g.addColorStop(.35,qxRgba(p.c,.45*a));g.addColorStop(1,qxRgba(p.c,0));c.fillStyle=g;c.beginPath();c.arc(px,py,sz*3.2,0,6.283);c.fill()}}},
+  // back from its Quick Salvage: bits of the field stream in toward the planet as the camera draws back onto it
+  home:{make(e,R,diag,rnd){e.ms=1900;const rock=[[150,152,168],[176,160,134],[112,118,134],qxLift(e.col,.15)];
+      for(let i=0;i<140;i++){const glint=rnd()<.14;e.P.push({an:rnd()*6.283,r0:diag*(.1+.75*Math.pow(rnd(),.7)),s:glint?1+rnd()*1.4:1.6+rnd()*3.4,col:glint?[255,255,255]:rock[(rnd()*rock.length)|0],glint,d:rnd()*.22,rot:rnd()*6.283,vr:(rnd()-.5)*5,n:5+((rnd()*3)|0)})}},
+    draw(c,e,x,y,t){const R=e.R,Rp=R*1.2+4;
+      for(const p of e.P){const k=Math.max(0,Math.min(1,(t-.16-p.d)/1.3));if(k<=0||k>=1)continue;const E=qxIO(k);const r=Rp+(p.r0-Rp)*(1-E);const sz=p.s*(1-.55*E);
+        const a=Math.min(1,(t-.16-p.d)/.14)*(k<.72?1:(1-k)/.28);const ca=Math.cos(p.an),sa=Math.sin(p.an);const px=x+ca*r,py=y+sa*r;
+        // motion: a faint trail outward, longest when it's moving fastest
+        const sp=(k<.5?12*k*k:12*Math.pow(1-k,2))*(p.r0-Rp)*.022;if(sp>1.2){c.globalCompositeOperation='lighter';c.strokeStyle=qxRgba(p.glint?[255,255,255]:qxLift(p.col,.3),.35*a);c.lineWidth=Math.max(1,sz*.7);c.beginPath();c.moveTo(px,py);c.lineTo(px+ca*sp,py+sa*sp);c.stroke()}
+        if(p.glint){c.globalCompositeOperation='lighter';c.fillStyle=qxRgba([255,255,255],.95*a);c.beginPath();c.arc(px,py,sz,0,6.283);c.fill();continue}
+        c.globalCompositeOperation='source-over';c.fillStyle=qxRgba(p.col,.92*a);c.beginPath();const rot=p.rot+p.vr*t;for(let i=0;i<p.n;i++){const an=rot+i/p.n*6.283,rr=sz*(i%2?.72:1);i?c.lineTo(px+Math.cos(an)*rr,py+Math.sin(an)*rr):c.moveTo(px+Math.cos(an)*rr,py+Math.sin(an)*rr)}c.closePath();c.fill()}
+      // it settles: a soft ring as the camera arrives
+      if(t>1.25&&t<1.85){const q=(t-1.25)/.6;c.globalCompositeOperation='lighter';c.strokeStyle=qxRgba(qxLift(e.col,.45),.6*(1-q));c.lineWidth=2.6*(1-q)+.6;c.beginPath();c.arc(x,y,R*1.05+q*(R*1.2+60),0,6.283);c.stroke()}}}
+};
+// into a planet, onto it, and away from it
+{const d0=ufDive;ufDive=function(g){const r=d0.apply(this,arguments);try{qxFxAdd('dive',g,{ms:UF.z3?UF_DIVE3:UF_DIVE})}catch(e){}return r}}
+{const s0=ufSnap;ufSnap=function(){const dove=UF.st==='zoom';const r=s0.apply(this,arguments);try{if(dove&&galSel!=null)qxFxAdd('land',galSel)}catch(e){}return r}}
+{const b0=ufBack;ufBack=function(){try{if(galSel==null&&UF.st!=='normal'&&UF.st!=='in'&&QX.lastG!=null&&curTab==='galaxy'&&!QX.busy)qxFxAdd('leave',QX.lastG)}catch(e){}return b0.apply(this,arguments)}}
+
+/* ---------- back from a planet's Quick Salvage ---------- */
+// the planet a Quick Salvage was started on (until Salvage closes)
+{const q0=A.qsPlanet;A.qsPlanet=function(g){const r=q0.apply(this,arguments);try{if(AF.on)QX.from=+g}catch(e){}return r}}
+{const c0=afClose;afClose=function(){const r=c0.apply(this,arguments);QX.from=null;return r}}
+function qxCanHome(g){try{return g!=null&&!!PLANETS[g]&&owned(g)&&Math.floor(g/10)===G.sys&&galMode==='system'}catch(e){return false}}
+// the camera draws back from close in on the planet to its focus, the planet held in place all the way
+{const c0=camStep;camStep=function(dt){const m=QX.cam;if(!m)return c0.apply(this,arguments);
+  if(galSel!==m.g||camFx.dragging||camFx.pinching){QX.cam=null;return c0.apply(this,arguments)}
+  try{const k=Math.min(1,(performance.now()-m.t0)/m.ms);const z=m.z0+(m.z1-m.z0)*qxIO(k);const T=camFollowTarget(z);
+    if(T){cam.z=z;cam.x=T.x;cam.y=T.y}camFx.lastSel=galSel;camFx.follow=m.g;camFx.zoomIn=false;camFx.anim=null;camFx.vx=camFx.vy=0;if(k>=1)QX.cam=null}catch(e){QX.cam=null}}}
+{const m0=fcsMay;fcsMay=function(){if(QX.cam)return false;return m0.apply(this,arguments)}}
+function qxHome(g){QX.busy=true;const calm=qxCalm();try{sfx('tap')}catch(e){}try{afNewDone()}catch(e){}if(!calm)try{afwSnd('back')}catch(e){}
+  // the cover the field fades away behind
+  const cv=document.createElement('canvas');cv.id='qxCover';cv.setAttribute('aria-hidden','true');document.body.appendChild(cv);
+  const zf0=(function(){try{return parseFloat(getComputedStyle(document.documentElement).zoom)||1}catch(e){return 1}})();
+  const lay=()=>{const VW=innerWidth,VH=innerHeight;cv.style.width=(VW/zf0)+'px';cv.style.height=(VH/zf0)+'px';cv.width=Math.max(1,Math.round(VW/4));cv.height=Math.max(1,Math.round(VH/4))};lay();
+  const cx=cv.getContext('2d');const paint=a=>{cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);if(a<=0)return;
+    const gr=cx.createRadialGradient(cv.width/2,cv.height*.45,0,cv.width/2,cv.height*.45,Math.hypot(cv.width,cv.height)*.6);gr.addColorStop(0,`rgba(10,14,32,${a})`);gr.addColorStop(1,`rgba(3,4,12,${a})`);cx.fillStyle=gr;cx.fillRect(0,0,cv.width,cv.height)};paint(1);
+  // under it: Salvage closes and you're on the planet, in focus
+  try{afClose()}catch(e){console.error(e)}
+  try{if(curTab!=='galaxy')showTab('galaxy')}catch(e){}
+  try{if(typeof CAMX!=='undefined'){CAMX.sysIn=false;CAMX.t=null}}catch(e){}
+  try{UF.downAt=0;galSel=g;upgSel=g;UF.sel=g;galUpgRefresh(true)}catch(e){console.error(e)}
+  try{cam.fit=false;camFx.anim=null;camFx.vx=camFx.vy=0;camFx.zoomIn=false;camFx.follow=g;camFx.lastSel=g;if(UF.cam)UF.cam=null}catch(e){}
+  try{if(UF.st==='normal'&&ufWant())ufPlain()}catch(e){}
+  const in3=typeof FV!=='undefined'&&FV.on;
+  try{const z1=camFollowZ();const z0=calm||in3?z1:Math.min(z1*1.8,(camLimits().zmax||z1*2)*1.2);const S=camFollowTarget(z0);if(S){cam.x=S.x;cam.y=S.y;cam.z=z0}
+    if(!calm&&!in3&&z0!==z1)QX.cam={g,t0:performance.now(),ms:1250,z0,z1}}catch(e){console.error(e)}
+  if(!in3)qxFxAdd('home',g);
+  const T=calm?260:480,t0=performance.now();const step=()=>{const q=Math.min(1,(performance.now()-t0)/T);if(cv.width!==Math.round(innerWidth/4))lay();paint(1-(1-Math.pow(1-q,2)));
+    if(q<1){requestAnimationFrame(step);return}try{cv.remove()}catch(e){}QX.busy=false};requestAnimationFrame(step)}
+{const c0=afClickX;afClickX=function(k,t,ev){try{if((k==='dbquit'||k==='mmquit')&&AF.on&&!QX.busy){const D=AF.deb;let g=null;
+      if(k==='dbquit'&&D&&D.quick&&D.qp!=null)g=D.qp;else if(QX.from!=null)g=QX.from;
+      if(g!=null&&qxCanHome(g)){qxHome(g);return}}}catch(e){console.error(e)}
+  return c0.apply(this,arguments)}}
+(function(){const st=document.createElement('style');st.textContent=`
+#qxFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+#qxCover{position:fixed;left:0;top:0;z-index:2147480002;pointer-events:none}
+`;document.head.appendChild(st)})();
+
+/* =========================================================
+   1.25.8: THE METEOR BEACON (Joe, Dec 7 16:53: "I want to make meteor showers more fun and also have a live counter of
+   what you got, so it feels less like a chore and more like a cash wind machine. If we can make it so they can opt out
+   of the meteor show somehow or they need to opt in somehow so they deliberately start it for that specific system.
+   Maybe a monument that says start meteor shower 5x and maybe even move meteor shower related ui to the monument
+   itself"; 16:54: "I want different monument icons for different tiers of meteor showers". His picks: the schedule
+   fills the Beacon; meteors pay by themselves and a tap doubles one; each pays cash and levels; a Command Center
+   event fills every Beacon)
+   - Every system you own a planet in has a Meteor Beacon, orbiting out past your planets opposite the Salvage Gate.
+   - Showers no longer start by themselves. The schedule is the same (where, when, how strong), but a shower now lands
+     in that system's Beacon and waits there for a day (a stronger one replaces a weaker one). A Command Center event
+     (say 5x everywhere for a weekend) charges every Beacon for as long as it runs, and they can be started again and
+     again while it lasts.
+   - The Beacon looks different for each strength: a dark spire when empty; a blue crystal (2x Light); a red twin
+     spire with a ring (5x Heavy); a purple three-pronged crown with a vortex and rocks circling it (10x Great); a gold
+     five-pointed crown with a rainbow halo and comets (25x Legendary). While its shower falls, a beam of light rises
+     from it.
+   - Tap it: its close-up and panel: what's waiting and for how long, START, FORECAST (the forecast sheet, which used
+     to be a chip in the top bar) and BACK. Empty: when the next one comes. One shower at a time.
+   - The shower: 10 minutes in that system. Meteors keep landing on your planets, each one paying a burst of cash (a
+     few seconds of your income for each x of the shower) and upgrade levels on the planet it hits (a level every
+     meteor at 5x, two at 10x, five at 25x, two in five at 2x). Tap one as it falls and it pays double. A counter at
+     the top rolls up the cash, the levels and the meteors, and a card at the end adds it all up. Lucky upgrades and
+     the 10x/25x meteor storm come as before (the storm's drops count too).
+   - The chip in the top bar only shows while your shower is falling; the forecast and the "shower here" notice are
+     on the Beacon now.
+   ========================================================= */
+const BCN={id:'met_bcn',met:[],fl:[],fx:[],next:0,hud:null,roll:0,rollT:0,ended:null,lastSave:0,pk:''};
+const BCN_T={0:{n:'No shower waiting',c:'#8796c4'},2:{n:'Light shower',c:'#5aa9ff'},5:{n:'Heavy shower',c:'#ff5d5d'},10:{n:'Great shower',c:'#b46bff'},25:{n:'Legendary shower',c:'#ffd166'}};
+// the numbers (a meteor's cash: seconds of income for each x; levels: for each 5x; how long a charge waits)
+const BCN_N={hold:24*3600e3,len:10*60e3,gap:[3800,6800],cash:5,lv:1};
+function bcnCol(m){return (BCN_T[m]||BCN_T[0]).c}
+function bcnName(m){return (BCN_T[m]||BCN_T[0]).n}
+function bcnSt(){if(!G.bcn)G.bcn={c:{},run:null,dep:{},seen:0,last:0};const b=G.bcn;if(!b.c)b.c={};if(!b.dep)b.dep={};return b}
+
+/* ---------- 1. charges: the schedule lands in the Beacons; events charge them all ---------- */
+function bcnDeposit(){if(!G||!shwOn())return;const b=bcnSt(),t=now();const w1=Math.floor(t/SHW.win);
+  const w0=b.last?Math.max(Math.floor(b.last/SHW.win)-1,w1-75):w1-1;
+  for(let w=w0;w<=w1;w++){if(b.dep[w])continue;const s=shwWindow(w);if(!s){if(w<w1)b.dep[w]=1;continue}if(s.start>t)continue;b.dep[w]=1;
+    if(s.start+BCN_N.hold<=t)continue;const c=b.c[s.sys];if(!c||c.until<=t||s.m>=c.m)b.c[s.sys]={m:s.m,at:s.start,until:s.start+BCN_N.hold,w}}
+  for(const k in b.dep)if(+k<w1-80)delete b.dep[k];for(const k in b.c)if(!(b.c[k].until>t))delete b.c[k];b.last=t}
+function bcnEv(sys){const e=shwEvent();return e&&(e.all||e.sys===sys)?e:null}
+// what the Beacon in a system holds right now (an event's, if it's at least as strong)
+function bcnCharge(sys){if(!G)return null;const b=bcnSt(),t=now();const c=b.c[sys];const own=c&&c.until>t?c:null;const e=bcnEv(sys);
+  if(e&&(!own||e.mult>=own.m))return {m:e.mult,ev:true,until:e.until};return own?{m:own.m,until:own.until,ev:false}:null}
+function bcnRun(){const b=G&&G.bcn;const r=b&&b.run;return r&&now()<r.end?r:null}
+
+/* ---------- 2. a shower only falls when you start it ---------- */
+showerAt=function(sys,t){t=t==null?now():t;if(window.__ofAutoStart&&!window.__ofShower)return sys===G.sys?{sys,m:2,start:t-1,end:t+SHW.len,test:true}:null;
+  let best=null;const r=G&&G.bcn&&G.bcn.run;if(r&&r.sys===sys&&r.start<=t&&t<r.end)best={sys,m:r.m,start:r.start,end:r.end,w:r.w,bcn:true};
+  const f=SHW.force;if(f&&f.sys===sys&&f.until>t&&(!best||f.m>=best.m))best={sys,m:f.m,start:f.start,end:f.until,w:'f'+f.start};return best};
+// the old single meteor (tap it in two seconds) never falls in a Beacon's shower: its own meteors do
+{const o0=metOk;metOk=function(){if(bcnRun())return false;return o0.apply(this,arguments)}}
+// the chip in the top bar: only while your shower falls
+shwState=function(){if(!G||(typeof shwOn==='function'&&!shwOn()))return null;const r=bcnRun();if(!r)return null;const t=now();
+  return {here:r.sys===G.sys,on:true,ev:false,m:r.m,sys:r.sys,left:r.end-t,key:'b:'+r.start}};
+A.bcnStart=function(){if(!G)return;const sys=G.sys,b=bcnSt();const cur=bcnRun();
+  if(cur){toast(`A shower is already falling in ${esc(SYSTEMS[cur.sys].n)}`,'bad');return}const ch=bcnCharge(sys);if(!ch)return;const t=now();
+  b.run={sys,m:ch.m,start:t,end:t+BCN_N.len,ev:!!ch.ev,w:'b'+t,got:{cash:0,lv:0,n:0,tap:0}};if(!ch.ev)delete b.c[sys];
+  try{NBR.shw='b:'+t}catch(e){}G.stats.bcn=(G.stats.bcn||0)+1;BCN.next=performance.now()+1400;BCN.roll=0;BCN.met=[];BCN.fl=[];BCN.fx=[];
+  try{sfx('big');vibrate([20,40,20,40])}catch(e){}try{checkpoint(false)}catch(e){}
+  try{if(typeof FV!=='undefined'&&FV.on&&FV.kind==='mon')A.fvExit();else closeAll()}catch(e){}dirty.galaxy=true};
+function bcnEnd(){const b=bcnSt();const r=b.run;b.run=null;BCN.met=[];BCN.next=0;if(!r)return;const g=r.got||{};dirty.galaxy=true;try{checkpoint(false)}catch(e){}
+  if(!g.n)return;BCN.ended={r,g}}
+function bcnEndCard(){const E=BCN.ended;if(!E||document.hidden||stack.length||(typeof celebrating==='function'&&celebrating()))return;BCN.ended=null;const r=E.r,g=E.g;
+  const lines=[`${ico('cash','xs')} <b>${$(g.cash)}</b> in cash`];if(g.lv)lines.push(`${ico('up','xs')} <b>+${fmtI(g.lv)}</b> upgrade levels`);if(g.tap)lines.push(`${ico('sparkle','xs')} <b>${fmtI(g.tap)}</b> caught for double`);
+  Celebrate.show({size:'big',kicker:`${bcnName(r.m)} · ${r.m}× · over`,title:`${fmtI(g.n)} meteors`,icon:'sparkle',color:bcnCol(r.m),sub:`In ${esc(SYSTEMS[r.sys].n)}. The Beacon fills again when the next shower comes.`,lines,fx:r.m>=10?'spiral':'burst'})}
+setInterval(()=>{try{if(!G)return;bcnDeposit();const b=bcnSt();if(b.run&&now()>=b.run.end)bcnEnd();bcnEndCard();bcnPanels();bcnMonLook()}catch(e){console.error(e)}},500);
+
+/* ---------- 3. the meteors: they land and pay by themselves; a tap while one falls doubles it ---------- */
+function bcnLooking(){const r=bcnRun();if(!r||!G||r.sys!==G.sys||document.hidden||stack.length)return false;if(curTab!=='galaxy'||galMode!=='system')return false;
+  if(typeof FV!=='undefined'&&FV.on)return false;if(SHW.storm)return false;if(typeof celebrating==='function'&&celebrating())return false;return true}
+function bcnPay(g,x2){const r=bcnRun();const p=planet(g);if(!r||!p)return null;const k2=x2?2:1;let inc=0;try{inc=incomeNow()}catch(e){}
+  const cash=Math.max(25,inc*BCN_N.cash*r.m*k2);G.cash+=cash;G.gstats.earned=(G.gstats.earned||0)+cash;
+  const want=r.m/5*BCN_N.lv*k2;const lv=Math.floor(want)+(Math.random()<want%1?1:0);let uk=null;
+  if(lv>0){uk=['mine','speed','cargo'][(Math.random()*3)|0];p[uk]+=lv;try{cmdXp(lv)}catch(e){}ratesAt=0;try{if(upgSel===g||galSel===g)galUpgRefresh(true)}catch(e){}}
+  r.got.cash+=cash;r.got.lv+=lv;r.got.n++;if(x2)r.got.tap++;G.stats.meteors=(G.stats.meteors||0)+1;G.stats.metLv=(G.stats.metLv||0)+lv;dirty.galaxy=true;
+  if(performance.now()-BCN.lastSave>15000){BCN.lastSave=performance.now();try{checkpoint(false)}catch(e){}}return {cash,lv,uk}}
+function bcnSpawn(){const ps=metPlanets();if(!ps.length)return;const r=bcnRun();const g=ps[(Math.random()*ps.length)|0];
+  BCN.met.push({g,t0:performance.now(),fall:1050+Math.random()*450,a:-Math.PI/2+(Math.random()-.5)*1.5,d:.85+Math.random()*.3,tap:false,col:bcnCol(r.m)})}
+function bcnScr(g){const i=g-G.sys*10;if(i<0||i>=shownCount())return null;const [x,y]=pPos(i);const [sx,sy]=toScreen(x,y);return {x:sx,y:sy,R:Math.max(9,pRad(i)*cam.z)}}
+function bcnDraw(c,ts){const r=bcnRun();const tn=performance.now();
+  if(r&&bcnLooking()){if(!BCN.next)BCN.next=tn+900;if(tn>=BCN.next){bcnSpawn();BCN.next=tn+BCN_N.gap[0]+Math.random()*(BCN_N.gap[1]-BCN_N.gap[0])}}
+  else if(BCN.met.length&&(!r||r.sys!==G.sys||galMode!=='system'))BCN.met=[];
+  if(!BCN.met.length&&!BCN.fl.length&&!BCN.fx.length)return;const full=typeof qxFull==='function'?qxFull():true;const D=Math.min(W,H);c.save();
+  // falling
+  for(let i=BCN.met.length-1;i>=0;i--){const m=BCN.met[i];const P=bcnScr(m.g);if(!P){BCN.met.splice(i,1);continue}const k=Math.min(1,(tn-m.t0)/m.fall);const e=Math.pow(k,1.6);
+    const ux=Math.cos(m.a),uy=Math.sin(m.a);const far=D*.95*m.d;const hx=P.x+ux*far*(1-e),hy=P.y+uy*far*(1-e);m.hx=hx;m.hy=hy;m.tx=P.x;m.ty=P.y;m.R=P.R;
+    const col=m.tap?'#ffd166':m.col;const L=50+110*e;const g=c.createLinearGradient(hx,hy,hx+ux*L,hy+uy*L);g.addColorStop(0,'rgba(255,246,225,.95)');g.addColorStop(.25,col);g.addColorStop(1,'rgba(255,140,60,0)');
+    c.strokeStyle=g;c.lineCap='round';c.lineWidth=m.tap?6:4.5;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+ux*L,hy+uy*L);c.stroke();
+    const hg=c.createRadialGradient(hx,hy,0,hx,hy,m.tap?17:13);hg.addColorStop(0,'#fff');hg.addColorStop(.4,col);hg.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=hg;c.beginPath();c.arc(hx,hy,m.tap?17:13,0,7);c.fill();
+    if(m.tap){c.font=cfont('800 12px Chakra Petch,sans-serif');c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.6)';c.strokeText('×2',hx,hy-16);c.fillStyle='#ffd166';c.fillText('×2',hx,hy-16)}
+    if(k>=1){BCN.met.splice(i,1);const got=bcnPay(m.g,m.tap);if(got){try{sfx(m.tap?'coin':'ding');vibrate(m.tap?[12,20,12]:10)}catch(x){}
+        BCN.fx.push({g:m.g,t0:tn,col,x2:m.tap,sp:full?Array.from({length:m.tap?26:16},()=>({a:Math.random()*6.283,v:90+Math.random()*260})):null});
+        BCN.fl.push({g:m.g,t0:tn,txt:'+'+$(got.cash),sub:got.lv?`+${got.lv} ${UPW[got.uk].w}`:'',x2:m.tap});BCN.pulse=tn}}}
+  // impacts: a flash, a ring, and (Full graphics) sparks
+  for(let i=BCN.fx.length-1;i>=0;i--){const f=BCN.fx[i];const t=(tn-f.t0)/1000;if(t>.75){BCN.fx.splice(i,1);continue}const P=bcnScr(f.g);if(!P)continue;
+    c.globalCompositeOperation='lighter';if(t<.3){const a=1-t/.3;const gr=c.createRadialGradient(P.x,P.y,0,P.x,P.y,P.R*3+18);gr.addColorStop(0,`rgba(255,250,230,${.8*a})`);gr.addColorStop(1,'rgba(255,200,120,0)');c.fillStyle=gr;c.beginPath();c.arc(P.x,P.y,P.R*3+18,0,7);c.fill()}
+    const q=t/.75;c.globalAlpha=1-q;c.strokeStyle=f.x2?'#ffd166':f.col;c.lineWidth=3*(1-q)+.8;c.beginPath();c.arc(P.x,P.y,P.R*1.2+q*(P.R*1.6+46),0,7);c.stroke();
+    if(f.sp){c.lineWidth=2;c.strokeStyle=f.x2?'#ffe3a0':f.col;c.beginPath();for(const s of f.sp){const d=P.R+s.v*(1-Math.exp(-t*4))/4,d0=Math.max(P.R,d-8);c.moveTo(P.x+Math.cos(s.a)*d0,P.y+Math.sin(s.a)*d0);c.lineTo(P.x+Math.cos(s.a)*d,P.y+Math.sin(s.a)*d)}c.stroke()}
+    c.globalAlpha=1;c.globalCompositeOperation='source-over'}
+  // what it paid, floating up off the planet
+  for(let i=BCN.fl.length-1;i>=0;i--){const f=BCN.fl[i];const t=(tn-f.t0)/1000;if(t>1.35){BCN.fl.splice(i,1);continue}const P=bcnScr(f.g);if(!P)continue;
+    const y=P.y-P.R-12-t*34,a=t<1?1:1-(t-1)/.35,s=1+(t<.12?(.12-t)*2.5:0);c.globalAlpha=Math.max(0,a);c.textAlign='center';c.lineJoin='round';
+    c.font=cfont(`800 ${Math.round((f.x2?17:15)*s)}px Chakra Petch,sans-serif`);c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.65)';c.strokeText(f.txt,P.x,y);c.fillStyle=f.x2?'#ffd166':'#9dffb0';c.fillText(f.txt,P.x,y);
+    if(f.sub){c.font=cfont('700 11px Chakra Petch,sans-serif');c.lineWidth=3;c.strokeText(f.sub,P.x,y+14);c.fillStyle='#dfe7ff';c.fillText(f.sub,P.x,y+14)}c.globalAlpha=1}
+  c.restore()}
+{const h0=rvDrawHints;rvDrawHints=function(c,ts){try{bcnDraw(c,ts)}catch(e){console.error(e)}return h0.apply(this,arguments)}}
+// a tap near a falling meteor (or the planet it's falling on) doubles it
+{const t0=tapAt;tapAt=function(sx,sy){try{if(BCN.met.length&&bcnLooking()){const cv0=document.getElementById('gal');const rc=cv0.getBoundingClientRect();const px=sx-rc.left,py=sy-rc.top;
+      let best=null,bd=1e9;for(const m of BCN.met){if(m.tap||m.hx==null)continue;const d1=Math.hypot(px-m.hx,py-m.hy),d2=Math.hypot(px-m.tx,py-m.ty);const d=Math.min(d1<64?d1:1e9,d2<Math.max(m.R*2.6+26,70)?d2:1e9);if(d<bd){bd=d;best=m}}
+      if(best){best.tap=true;try{sfx('ding');vibrate(14)}catch(e){}return}}}catch(e){}return t0.apply(this,arguments)}}
+// the storm's drops count on the counter too
+{const s0=shwStormHit;shwStormHit=function(g){const S=SHW.storm;const b0=S?{c:S.got.cash,l:S.got.lv}:null;const r=s0.apply(this,arguments);
+  try{const run=bcnRun();if(run&&S&&b0){run.got.cash+=S.got.cash-b0.c;run.got.lv+=S.got.lv-b0.l}}catch(e){}return r}}
+
+/* ---------- 4. the counter at the top while your shower falls ---------- */
+function bcnHudEl(){let h=BCN.hud;if(h&&h.isConnected)return h;const tab=document.getElementById('tab-galaxy');if(!tab)return null;h=document.createElement('div');h.id='bcnHud';h.hidden=true;h.setAttribute('role','status');
+  h.innerHTML=`<span class="bhT"><b class="bhX"></b><small class="bhC"></small></span><span class="bhV"><small class="bhN"></small><b class="bhCash"></b><small><span class="bhLv"></span> · <span class="bhMt"></span></small></span>`;
+  tab.appendChild(h);BCN.hud=h;return h}
+function bcnHud(){const h=bcnHudEl();if(!h)return;const r=bcnRun();const on=!!(r&&G&&r.sys===G.sys&&curTab==='galaxy'&&galMode==='system'&&!(typeof FV!=='undefined'&&FV.on&&FV.kind==='mon'));
+  if(!on){if(!h.hidden)h.hidden=true;return}const tn=performance.now();const dt=Math.min(.1,Math.max(0,(tn-(BCN.rollT||tn))/1000));BCN.rollT=tn;
+  const tgt=r.got.cash;if(BCN.roll>tgt)BCN.roll=tgt;BCN.roll+=(tgt-BCN.roll)*(1-Math.exp(-dt*7));if(tgt-BCN.roll<Math.max(1,tgt*.002))BCN.roll=tgt;
+  const set=(sel,v)=>{const e=h.querySelector(sel);if(e&&e.textContent!==v)e.textContent=v};
+  if(h.__m!==r.m){h.__m=r.m;h.style.setProperty('--sc',bcnCol(r.m));h.classList.toggle('m25',r.m>=25)}
+  set('.bhX',r.m+'×');set('.bhN',bcnName(r.m));set('.bhC',fmtClock(r.end-now()));set('.bhCash','+'+$(BCN.roll));set('.bhLv','+'+fmtI(r.got.lv)+' levels');set('.bhMt',fmtI(r.got.n)+' meteors');
+  const pulse=tn-(BCN.pulse||0)<260;if(h.classList.contains('hit')!==pulse)h.classList.toggle('hit',pulse);if(h.hidden)h.hidden=false}
+{const d0=draw;draw=function(ts){const r=d0.apply(this,arguments);try{bcnHud()}catch(e){}return r}}
+
+/* ---------- 5. the Beacon itself: a monument, its look by strength ---------- */
+const BCN_MON={id:'met_bcn',on:true,name:'Meteor Beacon',sys:-1,look:'metbcn',color:'#8796c4',size:1.25,label:true,place:'orbit',ang:35,dist:0,speed:.28,trail:false,plaque:null,gift:null,arrow:false,isNew:true,newAt:'bcn1258'};
+function bcnMonOk(){try{return !!G&&shwOn()&&sysPlanets(G.sys).length>0}catch(e){return false}}
+function bcnMonEnsure(){try{if(!MON.list.some(m=>m.id==='met_bcn'))MON.list.push(BCN_MON)}catch(e){}}
+{const l0=LIVE_KINDS.mon;LIVE_KINDS.mon=function(){const r=l0.apply(this,arguments);bcnMonEnsure();return r}}
+bcnMonEnsure();
+{const h0=monHere;monHere=function(){const L=h0.apply(this,arguments);return bcnMonOk()?L:L.filter(m=>m.id!=='met_bcn')}}
+// out on the Salvage Gate's orbit, on the far side of it
+{const r0=monR;monR=function(m){const r=r0.apply(this,arguments);return m&&m.id==='met_bcn'?r+150:r}}
+function bcnTierHere(){if(!G)return {m:0,run:false};const r=bcnRun();if(r&&r.sys===G.sys)return {m:r.m,run:true};const ch=bcnCharge(G.sys);return {m:ch?ch.m:0,run:false,ev:!!(ch&&ch.ev)}}
+// its name and colour follow what it holds; out of sight, an arrow at the edge points to it while it holds a shower
+// (and while it's NEW: the NEW tag is the monuments' own, until it's opened once)
+function bcnMonLook(){const T=bcnTierHere();const nm=T.run?'Meteor shower falling':T.m?`Meteor Beacon · ${T.m}× ready`:'Meteor Beacon';
+  if(BCN_MON.name!==nm)BCN_MON.name=nm;const c=bcnCol(T.m);if(BCN_MON.color!==c)BCN_MON.color=c;const ar=!!T.m;if(BCN_MON.arrow!==ar)BCN_MON.arrow=ar}
+// a crystal shard (pointing up), lit on its left
+function bcnShard(c,x,y,w,h,col,rgb){c.beginPath();c.moveTo(x,y-h);c.lineTo(x+w,y-h*.18);c.lineTo(x+w*.55,y);c.lineTo(x-w*.55,y);c.lineTo(x-w,y-h*.18);c.closePath();
+  const g=c.createLinearGradient(x-w,0,x+w,0);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.45,col);g.addColorStop(1,`rgba(${rgb},.55)`);c.fillStyle=g;c.fill();
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=Math.max(.6,w*.12);c.beginPath();c.moveTo(x,y-h);c.lineTo(x-w*.2,y-h*.3);c.stroke()}
+function bcnOrb(c,x,y,r,rgb,a){const g=c.createRadialGradient(x,y,0,x,y,r*2.6);g.addColorStop(0,`rgba(255,255,255,${a})`);g.addColorStop(.3,`rgba(${rgb},${.85*a})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.beginPath();c.arc(x,y,r*2.6,0,7);c.fill()}
+MON_DRAW.metbcn=function(c,k,m,ts,rgb){const T=bcnTierHere();const t=ts/1000;const tier=T.m;const col=bcnCol(tier);rgb=monRgb(col);
+  monGlow(c,k*(tier>=10?1.25:1),rgb,tier?1.1:.5);
+  // the base: a small floating platform
+  c.save();c.translate(0,Math.sin(t*1.3)*.8*k);
+  c.fillStyle='#1a2142';c.beginPath();c.ellipse(0,9*k,10*k,3*k,0,0,7);c.fill();c.strokeStyle=`rgba(${rgb},.75)`;c.lineWidth=Math.max(1,1.1*k);c.beginPath();c.ellipse(0,9*k,10*k,3*k,0,0,7);c.stroke();
+  c.fillStyle='#2b3462';c.beginPath();c.ellipse(0,8*k,6.5*k,1.8*k,0,0,7);c.fill();
+  if(T.run){// the beam while its shower falls
+    const g=c.createLinearGradient(0,-60*k,0,6*k);g.addColorStop(0,`rgba(${rgb},0)`);g.addColorStop(.7,`rgba(${rgb},.45)`);g.addColorStop(1,'rgba(255,255,255,.7)');c.fillStyle=g;const bw=(2.6+.8*Math.sin(t*9))*k;c.fillRect(-bw,-60*k,bw*2,66*k);
+    for(let i=0;i<2;i++){const p=((t*.9+i*.5)%1);c.strokeStyle=`rgba(${rgb},${.8*(1-p)})`;c.lineWidth=Math.max(1,1.5*k);c.beginPath();c.ellipse(0,9*k,(10+p*18)*k,(3+p*5.5)*k,0,0,7);c.stroke()}}
+  if(!tier){// empty: a dark spire, a slow dim light
+    c.fillStyle='#262d52';c.beginPath();c.moveTo(0,-14*k);c.lineTo(3*k,7*k);c.lineTo(-3*k,7*k);c.closePath();c.fill();c.strokeStyle='rgba(150,165,215,.5)';c.lineWidth=Math.max(.8,.8*k);c.stroke();
+    const a=.25+.25*Math.sin(t*1.6);bcnOrb(c,0,-15*k,1.6*k,'150,165,215',a);c.restore();return}
+  if(tier===2){bcnShard(c,0,7*k,4.2*k,20*k,col,rgb);bcnOrb(c,0,-15*k,2.4*k,rgb,.9);
+    const a=t*2.2;c.fillStyle='#e8f3ff';c.beginPath();c.arc(Math.cos(a)*8*k,-9*k+Math.sin(a)*2.5*k,1*k,0,7);c.fill()}
+  else if(tier===5){bcnShard(c,-3.4*k,7*k,3.6*k,17*k,col,rgb);bcnShard(c,3.4*k,7*k,3.6*k,17*k,col,rgb);bcnShard(c,0,6*k,3*k,23*k,col,rgb);
+    bcnOrb(c,0,-18*k,2.8*k,rgb,1);c.strokeStyle=`rgba(${rgb},.9)`;c.lineWidth=Math.max(1,1.4*k);const tl=.35;c.beginPath();c.ellipse(0,-18*k,8*k,8*k*tl,Math.sin(t*.7)*.3,0,7);c.stroke();
+    for(let i=0;i<2;i++){const a=t*3+i*Math.PI;c.fillStyle='#ffd0c0';c.beginPath();c.arc(Math.cos(a)*8*k,-18*k+Math.sin(a)*8*k*tl,1.1*k,0,7);c.fill()}}
+  else if(tier===10){for(const [x,h,w] of [[-6,15,3],[6,15,3],[0,22,3.6]])bcnShard(c,x*k,7*k,w*k,h*k,col,rgb);
+    // the vortex
+    c.save();c.translate(0,-20*k);c.lineCap='round';for(let i=0;i<4;i++){const a=t*2.4+i*1.57;c.strokeStyle=`rgba(${rgb},${.85-i*.12})`;c.lineWidth=Math.max(1,1.4*k);c.beginPath();c.arc(0,0,(4+i*1.6)*k,a,a+2.2);c.stroke()}c.restore();bcnOrb(c,0,-20*k,2.2*k,rgb,1);
+    for(let i=0;i<3;i++){const a=-t*1.6+i*2.094;const x=Math.cos(a)*14*k,y=-6*k+Math.sin(a)*4.5*k;c.fillStyle='#8a80a8';c.beginPath();c.arc(x,y,1.7*k,0,7);c.fill();c.strokeStyle=`rgba(${rgb},.5)`;c.lineWidth=Math.max(.8,1*k);c.beginPath();c.arc(0,-6*k,14*k,a+.25,a+.75);c.stroke()}}
+  else{// 25x: a gold crown of five points, a rainbow halo, comets
+    const hue=(t*70)%360;c.save();c.translate(0,-12*k);c.lineWidth=Math.max(1.4,2*k);for(let i=0;i<6;i++){c.strokeStyle=`hsla(${(hue+i*60)%360},95%,65%,.85)`;c.beginPath();c.arc(0,0,17*k,i*1.047+t*.8,i*1.047+t*.8+1.05);c.stroke()}c.restore();
+    for(const [x,h,w] of [[-8,12,2.6],[8,12,2.6],[-4,17,2.9],[4,17,2.9],[0,23,3.4]])bcnShard(c,x*k,7*k,w*k,h*k,'#ffd166','255,209,102');
+    bcnOrb(c,0,-19*k,3*k,'255,236,170',1);
+    for(let i=0;i<4;i++){const a=t*1.9+i*1.571;const x=Math.cos(a)*20*k,y=-10*k+Math.sin(a)*7*k;const tx=Math.cos(a-.35)*20*k,ty=-10*k+Math.sin(a-.35)*7*k;
+      const g=c.createLinearGradient(x,y,tx,ty);g.addColorStop(0,`hsla(${(hue+i*90)%360},95%,70%,.95)`);g.addColorStop(1,`hsla(${(hue+i*90)%360},95%,70%,0)`);c.strokeStyle=g;c.lineWidth=Math.max(1.2,1.8*k);c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);c.stroke();
+      c.fillStyle='#fff';c.beginPath();c.arc(x,y,1.2*k,0,7);c.fill()}}
+  c.restore()};
+
+/* ---------- 6. its close-up and panel (or a sheet, without the 3D close-up) ---------- */
+function bcnKey(){const r=bcnRun();const ch=G?bcnCharge(G.sys):null;return (r?'r'+r.sys+':'+r.start:'')+'|'+(ch?ch.m+(ch.ev?'e':''):'n')+'|'+(G?G.sys:'')}
+function bcnHtml(){const sys=G.sys,nm=SYSTEMS[sys].n,t=now();const r=bcnRun();const ch=bcnCharge(sys);const here=r&&r.sys===sys;const m=here?r.m:ch?ch.m:0;const col=bcnCol(m);
+  const key=(act,cls,label,sm)=>`<button class="bcK ${cls}" data-act="${act}"><b>${label}</b>${sm?`<small>${sm}</small>`:''}</button>`;
+  let h=`<div class="mnC bcnP" style="--mc:${col}"><div class="mnHd"><span class="mnDot"></span><div class="mnHT"><div class="mnK">Meteor Beacon · ${esc(nm)}</div><div class="mnT">${m?`${esc(bcnName(m))} · ${m}×`:'No shower waiting'}</div></div></div>`;
+  if(here){h+=`<div class="bcS run"><b>Falling now</b><span class="bcLeft">${fmtClock(r.end-t)} left</span></div>
+      <div class="bcTot"><span><b class="bcCash">+${$(r.got.cash)}</b><small>cash</small></span><span><b class="bcLv">+${fmtI(r.got.lv)}</b><small>levels</small></span><span><b class="bcN">${fmtI(r.got.n)}</b><small>meteors</small></span></div>
+      <div class="bcKeys">${key('fvExit','go','WATCH','back to the system')}${key('showerOpen','','FORECAST','where the next ones land')}</div>`}
+  else if(r){h+=`<div class="bcS"><b>A shower is falling in ${esc(SYSTEMS[r.sys].n)}</b><span class="bcLeft">${fmtClock(r.end-t)} left</span></div>
+      <p class="bcP">One shower at a time. This one waits for you.</p><div class="bcKeys">${key('showerOpen','','FORECAST','')}${key('fvExit','','BACK','to the system')}</div>`}
+  else if(ch){h+=`<div class="bcS"><b>${ch.ev?'Meteor event':'Waiting for you'}</b><span class="bcLeft">${ch.ev?'until '+esc(new Date(ch.until).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})):'gone in '+fmtLeft(ch.until-t)}</span></div>
+      <p class="bcP">Ten minutes of meteors over ${esc(nm)}. Every one pays cash and upgrade levels on the planet it hits${ch.m>=10?', and a meteor storm comes once':''}. Tap one as it falls and it pays <b>double</b>.</p>
+      <div class="bcKeys">${key('bcnStart','go',`START ${ch.m}×`,'ten minutes')}${key('showerOpen','','FORECAST','')}${key('fvExit','','BACK','')}</div>`}
+  else{const nx=shwNextHere(sys);h+=`<div class="bcS"><b>Empty</b><span class="bcLeft">${nx?`next: ${nx.m}× in ${fmtLeft(Math.max(0,nx.start-t))}`:''}</span></div>
+      <p class="bcP">Showers land in each system's Beacon on a schedule and wait here for a day. The forecast shows where the next ones land.</p>
+      <div class="bcKeys">${key('showerOpen','','FORECAST','')}${key('fvExit','','BACK','to the system')}</div>`}
+  return h+`</div>`}
+// the timers and totals tick without rebuilding the keys under your finger
+function bcnVals(el){const r=bcnRun(),t=now();const set=(sel,v)=>{const e=el.querySelector(sel);if(e&&e.textContent!==v)e.textContent=v};const ch=G?bcnCharge(G.sys):null;
+  if(r){set('.bcLeft',fmtClock(r.end-t)+' left');set('.bcCash','+'+$(r.got.cash));set('.bcLv','+'+fmtI(r.got.lv));set('.bcN',fmtI(r.got.n))}
+  else if(ch&&!ch.ev)set('.bcLeft','gone in '+fmtLeft(ch.until-t));
+  else if(!ch){const nx=shwNextHere(G.sys);set('.bcLeft',nx?`next: ${nx.m}× in ${fmtLeft(Math.max(0,nx.start-t))}`:'')}}
+function bcnInto(el){const k=bcnKey();if(el.__bk!==k||!el.childElementCount){el.__bk=k;el.innerHTML=bcnHtml()}bcnVals(el)}
+function bcnPanels(){try{if(typeof FV!=='undefined'&&FV.on&&FV.kind==='mon'&&FV.id==='met_bcn'&&!FV.out)fvPanel()}catch(e){}
+  try{const el=document.querySelector('.modal[data-name="bcn"] .bcnBody');if(el)bcnInto(el)}catch(e){}}
+{const p0=fvPanel;fvPanel=function(){try{if(FV.kind==='mon'&&FV.id==='met_bcn'){const p=document.getElementById('fvPanel');if(!p)return;bcnInto(p);p.hidden=false;
+      const css='--mc:'+bcnCol(bcnTierHere().m);if(p.__css!==css){p.__css=css;p.setAttribute('style',css);const u=document.getElementById('fvUi');if(u)u.setAttribute('style',css)}return}}catch(e){console.error(e)}
+  return p0.apply(this,arguments)}}
+{const o0=A.monOpen;A.monOpen=function(id){if(id!=='met_bcn')return o0.apply(this,arguments);try{sfx('tap')}catch(e){}const b=bcnSt();if(!b.seen){b.seen=now();bcnMonLook()}
+  try{if(curTab==='galaxy'&&galMode==='system'&&fvEnter('mon',id)){setTimeout(()=>{try{fvPanel()}catch(e){}},40);return}}catch(e){}
+  openModal('bcn')}}
+MODALS.bcn={title:()=>'Meteor Beacon',build(){return `<div class="bcnBody">${bcnHtml()}</div>`}};
+// without the close-up, BACK just closes the sheet
+{const x0=A.fvExit;A.fvExit=function(){if(!(typeof FV!=='undefined'&&FV.on)&&document.querySelector('.modal[data-name="bcn"]')){try{closeAll()}catch(e){}return}return x0.apply(this,arguments)}}
+
+/* ---------- 7. words: notices, notifications, the forecast ---------- */
+shwEvSet=function(d){const ok=d&&typeof d.until==='number'&&[2,5,10,25].includes(d.mult)?{start:+d.start||0,until:+d.until,mult:+d.mult,all:d.all!==false,note:d.note?String(d.note).slice(0,60):''}:null;const was=SHW.ev;SHW.ev=ok;
+  if(ok&&ok.until>now()&&(!was||was.until!==ok.until)&&shwOn()&&G&&G.evSeen!==ok.until){G.evSeen=ok.until;setTimeout(()=>{if(!stack.length)Celebrate.show({size:'small',kicker:'Meteor event',title:`${ok.mult}× in every Beacon`,icon:'sparkle',color:bcnCol(ok.mult),
+    sub:`Until ${new Date(ok.until).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})}. Every system's Meteor Beacon is charged: start a shower whenever you like, as often as you like.${ok.note?' '+esc(ok.note):''}`})},2500)}};
+if(typeof Notif!=='undefined'){const i0=Notif.items;Notif.items=function(){const out=i0.apply(this,arguments);try{for(const it of out){
+      if(it.id===4){const mm=/^(\d+)× meteor shower in (.+)$/.exec(it.title||'');if(mm){it.title=`${mm[1]}× meteor shower waiting in ${mm[2]}`;it.body="It waits in the system's Meteor Beacon for a day. Start it when you're ready."}}
+      else if(it.id===5){const mm=/(\d+)×/.exec(it.title||'');it.title=`Meteor event: ${mm?mm[1]:''}× in every Beacon`;it.body='Every Meteor Beacon is charged. Start a shower whenever you like.'}}}catch(e){}return out}}
+{const b0=MODALS.shower.build;MODALS.shower.build=function(){let h=b0.apply(this,arguments);try{h=h.replace('Meteors and lucky upgrades only fall on a system while it has a shower. Be there to catch them.',
+    "Each shower lands in its system's Meteor Beacon and waits there for a day. Tap the Beacon and start it when you're ready.").replace('<h2>Coming up</h2>','<h2>Landing in Beacons</h2>').replace('<h2>Falling now</h2>','<h2>Your shower</h2>')}catch(e){}return h}}
+// a new galaxy's first shower (ten minutes in, 5x) waits in the Beacon instead of starting by itself (this runs a few
+// seconds before the old one would, which then finds it done)
+setInterval(()=>{try{if(!G||typeof new23!=='function'||!new23()||!G.met1||G.shw1)return;if((G.stats.playSec||0)<(typeof SHW_QUIET==='number'?SHW_QUIET:600)-3||!shwOn()||bcnRun())return;
+  G.shw1=1;delete G.met1;const b=bcnSt();const c=b.c[G.sys];if(!c||!(c.until>now())||c.m<5)b.c[G.sys]={m:5,at:now(),until:now()+BCN_N.hold};
+  nbPush({ic:ico('sparkle','sm'),k:'Meteor shower',t:'A 5× shower is waiting in your Meteor Beacon',plain:'Meteor shower waiting in the Beacon',sub:'Tap the Beacon to start it',cls:'gold',act:{act:'bcnGo',label:'Show me'}})}catch(e){}},1000);
+A.bcnGo=function(){try{closeAll()}catch(e){}try{showTab('galaxy');if(galMode!=='system'){galMode='system';applyGalMode()}}catch(e){}setTimeout(()=>{try{A.monOpen('met_bcn')}catch(e){}},250)};
+A.tpShower=function(m){m=+m;if(!G)return;const b=bcnSt();b.run=null;b.c[G.sys]={m,at:now(),until:now()+BCN_N.hold};try{closeAll()}catch(e){}
+  try{showTab('galaxy');galMode='system';applyGalMode()}catch(e){}A.bcnStart();toast(`${m}× shower started in ${esc(SYSTEMS[G.sys].n)}`,'good')};
+{const s0=A.tpStorm;if(s0)A.tpStorm=function(){const r=s0.apply(this,arguments);try{const run=G.bcn&&G.bcn.run;if(run)run.start=Math.min(run.start,now()-30e3)}catch(e){}return r}}
+try{if(COACH.shower)COACH.shower.s='Your shower is falling: every meteor pays cash and upgrade levels by itself. Tap one as it falls for double.'}catch(e){}
+
+(function(){const st=document.createElement('style');st.textContent=`
+#bcnHud{--sc:#ff5d5d;position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;z-index:6;display:flex;align-items:center;gap:9px;max-width:calc(100% - 150px);padding:6px 12px 6px 6px;border-radius:16px;pointer-events:none;transform-origin:left center;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sc) 20%,rgba(8,12,30,.92)),rgba(8,12,30,.9));border:1px solid color-mix(in srgb,var(--sc) 60%,transparent);
+  box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 16px color-mix(in srgb,var(--sc) 30%,transparent);transition:transform .16s ease}
+#bcnHud[hidden]{display:none}
+#bcnHud.hit{transform:scale(1.05)}
+/* sideways the cash sits top left: the counter goes top centre */
+@media (orientation:landscape){#bcnHud{left:50%;transform:translateX(-50%);transform-origin:center;max-width:44%}#bcnHud.hit{transform:translateX(-50%) scale(1.05)}}
+#bcnHud .bhT{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 6px;border-radius:12px;background:var(--sc);color:#0b0f24;box-shadow:0 0 12px color-mix(in srgb,var(--sc) 55%,transparent)}
+#bcnHud .bhX{font:800 17px/1 var(--display)}
+#bcnHud .bhC{font:700 10px/1.2 var(--display);font-variant-numeric:tabular-nums;opacity:.85}
+#bcnHud.m25 .bhT{background:linear-gradient(90deg,#ff7a7a,#ffd166,#7dffb0,#7cc4ff,#c58bff);background-size:300% 100%;animation:bcnRb 3s linear infinite}
+@keyframes bcnRb{to{background-position:300% 0}}
+#bcnHud .bhV{display:flex;flex-direction:column;min-width:0}
+#bcnHud .bhN{font:700 9.5px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--sc) 55%,#fff);white-space:nowrap}
+#bcnHud .bhCash{font:800 18px/1.1 var(--display);color:#9dffb0;font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(157,255,176,.35);white-space:nowrap}
+#bcnHud.hit .bhCash{color:#d6ffde}
+#bcnHud .bhV>small:last-child{font:600 11px/1.2 var(--display);color:#cfd8f6;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bcnP .bcS{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--mc) 12%,rgba(8,12,30,.7));border:1px solid color-mix(in srgb,var(--mc) 40%,transparent)}
+.bcnP .bcS b{font:700 13px var(--display);letter-spacing:.06em;color:var(--mc)}
+.bcnP .bcS.run b{color:#9dffb0}
+.bcnP .bcLeft{font:600 12px var(--display);color:#cfd8f6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bcnP .bcP{margin:0;font-size:13px;line-height:1.45;color:var(--fg)}
+.bcnP .bcTot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bcnP .bcTot span{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:rgba(8,12,30,.6);border:1px solid var(--line2)}
+.bcnP .bcTot b{font:800 15px var(--display);color:#9dffb0;font-variant-numeric:tabular-nums}
+.bcnP .bcTot small{font-size:11px;color:var(--muted)}
+.bcnP .bcKeys{display:flex;flex-wrap:wrap;gap:8px}
+.bcnP .bcK{flex:1 1 30%;min-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:8px 10px;border-radius:14px;cursor:pointer;
+  background:rgba(14,21,48,.9);border:1px solid var(--line2);color:#dfe7ff;font:inherit}
+.bcnP .bcK b{font:800 14px var(--display);letter-spacing:.08em}
+.bcnP .bcK small{font-size:11px;color:var(--muted)}
+.bcnP .bcK.go{flex-basis:100%;background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 85%,#fff),var(--mc));color:#0b0f24;border-color:transparent;box-shadow:0 0 18px color-mix(in srgb,var(--mc) 45%,transparent);animation:bcnGo 1.6s ease-in-out infinite}
+.bcnP .bcK.go small{color:rgba(11,15,36,.75)}
+@keyframes bcnGo{50%{box-shadow:0 0 28px color-mix(in srgb,var(--mc) 70%,transparent)}}
+@media (prefers-reduced-motion:reduce){.bcnP .bcK.go,#bcnHud.m25 .bhT{animation:none}}
+`;document.head.appendChild(st)})();
 
 /* =========================================================
    COMMAND CENTER BOARD VIEWER (board/index.html on the Command Center's site only, never in the app)

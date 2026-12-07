@@ -90,20 +90,27 @@ function mk(C,key,i,born,man,seg){const R=a=>rnd(key,i,a);const id=man&&man.id||
   const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9;      // weeks they keep playing
   const hs=0;                                                                                     // everyone starts from nothing: level 1, no prestige (Joe, Dec 7)
   const h1=hourOf(id+'a'),h2=h1+3+R('g')*5;
-  return {id,key,i,born,man:!!man,tier:man&&man.tier||(seg&&seg.tiers&&seg.tiers[i])||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
+  return {id,key,i,born,man:!!man,tier:man&&man.tier||(seg&&seg.tiers&&seg.tiers[i])||(seg&&seg.mix&&seg.k!=='ramp'?mixPick(seg.mix,id):null)||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
 function shape(C,b){const T=C.tiers[b.tier]||C.tiers.common||Object.values(C.tiers)[0];
   b.mpd=T.mpd[0]+b.rm*Math.max(0,T.mpd[1]-T.mpd[0]);b.q=T.q[0]+b.rq*Math.max(0,T.q[1]-T.q[0]);b.skip=clamp(T.skip*(.6+b.rs*.8),0,.9);b.wd=T.wd||[1,1,1,1,1,1,1];b.sp=1;b.days={};b.ck=[]}
 function segsOf(C){return C.segs.slice().filter(s=>s&&s.t0>0).sort((a,b)=>a.t0-b.t0)}
 // everyone who has joined by `until` (sorted by when), with the Command Center's changes on top
-function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
-  for(let si=0;si<S.length;si++){const s=S[si];const end=si+1<S.length?S[si+1].t0:Infinity;const key=s.id||('s'+s.t0);
+// a group's arrivals end: a campaign (co) when its own arrivals were stopped; an older group when the next older one starts
+// (Dec 7: campaigns run side by side; a group from before keeps ending where it did)
+function segEnd(S,si){const s=S[si];let end=Infinity;if(!s.co){for(let j=si+1;j<S.length;j++)if(!S[j].co){end=S[j].t0;break}}if(s.stop>0)end=Math.min(end,+s.stop);return end}
+function segKey(s){return s.id||('s'+s.t0)}
+// a steady campaign's weekly number for the week starting ws: changes made later only reach the weeks after them
+function segWeekN(s,ws){let v=Math.max(0,+s.n||0);if(Array.isArray(s.nc))for(const c of s.nc)if(c&&c[0]<=ws)v=Math.max(0,+c[1]||0);return v}
+function mixPick(mix,k){const L=Object.entries(mix||{}).filter(([,v])=>(+v||0)>0);if(!L.length)return null;const sum=L.reduce((a,[,v])=>a+(+v),0);let u=rnd(k,'tier')*sum;for(const [id,v] of L){u-=+v;if(u<=0)return id}return L[L.length-1][0]}
+function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];const SM={};for(const s of S)SM[segKey(s)]=s;
+  for(let si=0;si<S.length;si++){const s=S[si];if(s.del)continue;const end=segEnd(S,si);const key=segKey(s);
     if(s.k==='ramp'){const n=Math.max(0,Math.min(1000,s.n|0)),d=Math.max(.05,+s.d||2);
       // the kinds in this group, in a shuffled order (the same on every phone)
       let sg=s;if(s.mix){const L=[];for(const [k,c] of Object.entries(s.mix))for(let j=0;j<(c|0);j++)L.push(k);
         const T=L.map((k,j)=>({k,r:rnd(key,'mx',j)})).sort((a,b)=>a.r-b.r).map(x=>x.k);sg=Object.assign({},s,{tiers:T})}
       for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,sg))}}
-    else if(s.k==='week'){const n0=Math.max(0,+s.n||0),g=+s.g||0;let i=0;
-      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(n0*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
+    else if(s.k==='week'){const g=+s.g||0;let i=0;
+      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(segWeekN(s,ws)*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
         for(let j=0;j<n;j++,i++){let t=ws+rnd(key,i,'t')*7*DAY;t=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(t<ws)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,s))}}}
     else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
       for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;let tt=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
@@ -118,6 +125,7 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
     if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
     if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;
     if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
+    const sg=SM[b.key];if(sg){if(sg.sp!=null&&+sg.sp>=0)b.sp*=+sg.sp;if(sg.pause>0&&!(b.stop&&b.stop<sg.pause))b.stop=+sg.pause}
     b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
   return res}
 
@@ -276,5 +284,5 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
 function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
 function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
 
-root.RVC={recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
