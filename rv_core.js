@@ -14,7 +14,7 @@
 (function(root){
 'use strict';
 const DAY=864e5,HOUR=36e5,MIN=6e4;
-const DEF={on:false,seed:'of',max:400,mj:.2,sp:1,wd:[1,1,1,1,1,1,1],days:{},dnS:.75,churn:.03,hsP:.25,hsD:[3,35],spread:1,
+const DEF={on:false,seed:'of',max:400,mj:.2,sp:1,wd:[1,1,1,1,1,1,1],days:{},dnS:.75,churn:.03,hsP:0,hsD:[0,0],spread:1,
   rec:{on:true,d:[14,21],b:[.01,.04],cap:.08},segs:[],ov:{},man:[],tiers:{}};
 // kinds of players: minutes a day, skill (where they sit among real players with the same minutes), how often they skip
 // a day, the days of the week (Monday first: how much of their usual time they play), and how many of the new ones are this kind
@@ -88,7 +88,7 @@ function tierPick(C,k){const L=Object.entries(C.tiers).filter(([,t])=>(t.w||0)>0
 // the dice each one is made of (what their tier then turns into minutes, skill and so on)
 function mk(C,key,i,born,man,seg){const R=a=>rnd(key,i,a);const id=man&&man.id||uidOf(C.seed+'|'+key+'|'+i);
   const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9;      // weeks they keep playing
-  const hs=man||(seg&&seg.fresh)?0:R('hs')<C.hsP?C.hsD[0]+R('hd')*Math.max(0,C.hsD[1]-C.hsD[0]):0;                 // days already played, if any
+  const hs=0;                                                                                     // everyone starts from nothing: level 1, no prestige (Joe, Dec 7)
   const h1=hourOf(id+'a'),h2=h1+3+R('g')*5;
   return {id,key,i,born,man:!!man,tier:man&&man.tier||(seg&&seg.tiers&&seg.tiers[i])||tierPick(C,id),rm:R('m'),rq:R('q'),rs:R('sk'),life,hs,h1,h2,sal:.55+R('sal')*.4}}
 function shape(C,b){const T=C.tiers[b.tier]||C.tiers.common||Object.values(C.tiers)[0];
@@ -116,7 +116,7 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
   for(const b of L){const o=C.ov[b.id]||{};if(o.del)continue;if(o.tier&&C.tiers[o.tier])b.tier=o.tier;if(!C.tiers[b.tier])b.tier=tierPick(C,b.id);shape(C,b);
     if(o.q!=null)b.q=clamp(+o.q,.01,.99);if(o.mpd!=null)b.mpd=clamp(+o.mpd,0,600);if(o.skip!=null)b.skip=clamp(+o.skip,0,.95);if(Array.isArray(o.wd)&&o.wd.length===7)b.wd=o.wd.map(x=>Math.max(0,+x||0));
     if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
-    if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;if(o.hs!=null)b.hs=+o.hs;
+    if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;
     if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
     b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
   return res}
@@ -214,7 +214,7 @@ function recKey(col,f){if(/^qsp\/\d+\/best$/.test(col))return 'qsp'+col.split('/
 function recField(key){return /^qsp/.test(key)?'v':key==='sv'?'sv':key==='ot'?'ov':key}
 // mem: {v: the top real number, at: since when, r:[{i: id, v, at, lv?, pr?}]}. Returns the record due now (or null).
 function recDue(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC||!RC.on||NOREC[key]||!top||!(top.v>0)||!mem)return null;
-  const R=mem.r||[];const best=R.reduce((a,x)=>Math.max(a,x.v||0),0);const cur=Math.max(top.v,best);
+  const R=recOk(mem.r);const best=R.reduce((a,x)=>Math.max(a,x.v||0),0);const cur=Math.max(top.v,best);
   const last=Math.max(mem.at||t,R.reduce((a,x)=>Math.max(a,x.at||0),0));
   const wait=(RC.d[0]+rnd(key,last,'w')*Math.max(0,RC.d[1]-RC.d[0]))*DAY;if(t<last+wait)return null;
   // how much over: a little (a few seconds, one more wave, a percent or two), never past the cap over the real record
@@ -223,11 +223,28 @@ function recDue(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC
   else if(SMALL[key])v=Math.floor(cur)+1;
   else v=Math.max(Math.floor(cur)+1,Math.ceil(cur*(1+b)));
   if(key==='sv'){if(Math.floor(v/1e5)>Math.floor(top.v/1e5)+1)return null}else if(!SMALL[key]&&v>top.v*(1+RC.cap))return null;else if(SMALL[key]&&v>top.v+2)return null;
-  // who: one of the strongest still playing (it's the same one on every phone)
-  const at0=last+wait;const live=bots.filter(x=>!x.noRec).map(x=>({x,e:Math.max(at0,x.born+3*DAY)})).filter(o=>o.e<=t&&!quit(C,o.x,o.e)).sort((a,c)=>c.x.q-a.x.q||(a.x.id<c.x.id?-1:1)).slice(0,6);if(!live.length)return null;
-  const pk=live[Math.floor(rnd(key,last,'who')*live.length)];const who=pk.x,at=pk.e;const o={i:who.id,v,at};if(key==='xp'&&top.lv)o.lv=top.lv;if(key==='xp'&&top.pr!=null)o.pr=top.pr;return o}
+  // who: one of the strongest still playing (it's the same one on every phone), and only one whose own progress has
+  // already brought it close to the record (Joe, Dec 7: "they start from the ground up and only make realistic progress").
+  // The first to get there sets it, at the moment it got there (so every phone picks the same one).
+  const cal=cfg&&cfg.cal;if(!cal)return null;const at0=last+wait;const cands=[];
+  for(const x of bots){if(x.noRec)continue;const lo=Math.max(at0,x.born+3*DAY);if(lo>t)continue;const r=nearAt(C,cal,x,key,top,lo,t);if(r==null||quit(C,x,r))continue;cands.push({x,e:r})}
+  if(!cands.length)return null;cands.sort((a,c)=>a.e-c.e||c.x.q-a.x.q||(a.x.id<c.x.id?-1:1));
+  const pk=cands[0];const who=pk.x,at=pk.e;const o={i:who.id,v,at,k:2};if(key==='xp'&&top.lv)o.lv=top.lv;if(key==='xp'&&top.pr!=null)o.pr=top.pr;return o}
+// a rival's own number for a record (what its play has got it, before any cap or record)
+function recCol(key){return /^qsp/.test(key)?'qsp/'+key.slice(3)+'/best':key==='sv'?'sva':key==='ot'?'ota':'world'}
+function natVal(C,cal,b,key,t){if(t<b.born||(b.hide&&b.hide[famOf(recCol(key))]))return 0;const M=mins(C,b,t);if(!(M>0))return 0;const N=f=>num(C,cal,b,f,M);
+  if(key==='sv')return Math.min(400,Math.floor(N('sw')))*1e5;if(key==='ot')return Math.floor(N('ot'));
+  if(/^qsp/.test(key)){const pl=key.slice(3);const P=cal.pl&&cal.pl[pl];if(!P||M<P.m||rnd(b.id,'pl',pl)>P.p)return 0;return Math.floor(N('bh')*P.f*(.75+.35*rnd(b.id,'pl',pl,'u')))}
+  return Math.floor(N(key))}
+// close to the real record: 96% of it (the same wave in Survival; level with it for prestige and the other small counts)
+function nearV(key,v,top){if(key==='sv')return Math.floor(v/1e5)>=Math.floor(top.v/1e5);if(SMALL[key])return v>=top.v;return v>=top.v*.96}
+// the first moment in [lo, hi] it's close (its numbers only go up), or null
+function nearAt(C,cal,b,key,top,lo,hi){if(!nearV(key,natVal(C,cal,b,key,hi),top))return null;if(nearV(key,natVal(C,cal,b,key,lo),top))return lo;
+  let a=lo,z=hi;for(let i=0;i<26&&z-a>MIN;i++){const m=Math.floor((a+z)/2);if(nearV(key,natVal(C,cal,b,key,m),top))z=m;else a=m}return z}
+// only records made under that rule (k: 2); any from build 160 (set 3 days after joining) count for nothing
+function recOk(r){return Array.isArray(r)?r.filter(x=>x&&x.k===2):[]}
 // each one's records, by key: {id: {xp: v, sv: v, qsp12: v, lv, pr}}
-function recMap(mems){const out={};for(const key in mems){const m=mems[key];if(!m||!m.r)continue;for(const x of m.r){const o=out[x.i]||(out[x.i]={});const f=/^qsp/.test(key)?key:key;o[f]=Math.max(o[f]||0,x.v||0);if(x.lv)o.lv=Math.max(o.lv||0,x.lv);if(x.pr!=null)o.pr=Math.max(o.pr||0,x.pr)}}return out}
+function recMap(mems){const out={};for(const key in mems){const m=mems[key];if(!m||!m.r)continue;for(const x of recOk(m.r)){const o=out[x.i]||(out[x.i]={});const f=/^qsp/.test(key)?key:key;o[f]=Math.max(o[f]||0,x.v||0);if(x.lv)o.lv=Math.max(o.lv||0,x.lv);if(x.pr!=null)o.pr=Math.max(o.pr||0,x.pr)}}return out}
 // the record numbers a bot carries on one board's entry
 function recFor(map,id,col){const m=map&&map[id];if(!m)return null;if(/^qsp\/\d+\/best$/.test(col)){const k='qsp'+col.split('/')[1];return m[k]?{v:m[k]}:null}return m}
 
@@ -259,5 +276,5 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
 function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
 function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
 
-root.RVC={pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);

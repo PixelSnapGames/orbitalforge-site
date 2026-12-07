@@ -5326,7 +5326,7 @@ function rvNew(){return {on:false,seed:'of'+Math.floor(Math.random()*1e9).toStri
 async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=RVC.unpack(await DB.get('config/pop'));R.cfg=d||rvNew();R.ld=true}
   catch(e){if(e&&e.code==='permission-denied'){R.noRules=true;R.cfg=rvNew()}else R.err=e;R.ld=true}soonRender()}
 async function rvSave(msg){const R=S.rv;if(!R.cfg)return;rvVwPush();if(R.noRules){toast('Shown on the boards here, but not saved: publish the Firestore rules for 1.25.8 first','warn');soonRender();return}
-  R.busy=true;soonRender();try{await DB.set('config/pop',RVC.pack(JSON.parse(JSON.stringify(R.cfg))));if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
+  R.cfg.hsP=0;R.cfg.hsD=[0,0];R.busy=true;soonRender();try{await DB.set('config/pop',RVC.pack(JSON.parse(JSON.stringify(R.cfg))));if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
 function rvC(){return RVC.cfgOf(S.rv.cfg)}
 function rvBots(t){try{RVC.cs=[CS1.length,CS2.length]}catch(e){}return S.rv.cfg?RVC.gen(S.rv.cfg,t||rvNow()):[]}
 function rvLook(b){const c=S.rv.cfg;return RVC.look(c,c&&c.cal,b)}
@@ -5519,7 +5519,7 @@ function rvMoreHTML(c){return '<div class="rvSub">Records</div><label class="rvC
   rvF('Unbeaten for',rvIn('recD0',c.rec.d[0],1,56)+' to '+rvIn('recD1',c.rec.d[1],1,56),'days')+rvF('Beaten by',rvIn('recB0',Math.round(c.rec.b[0]*1000)/10,.5,56)+' to '+rvIn('recB1',Math.round(c.rec.b[1]*1000)/10,.5,56),'%')+
   rvF('Never more than',rvIn('recCap',Math.round(c.rec.cap*1000)/10,.5,56)+' %','over the real record')+'</div>'+
   '<div class="rvSub">Everyone</div><div class="rvGrid">'+rvF('Day to day',rvIn('mj',Math.round(c.mj*100),1,64)+' %','± around their usual minutes')+rvF('Stop playing',rvIn('churn',Math.round(c.churn*1000)/10,.5,64)+' %','chance a week')+
-  rvF('Join with days played',rvIn('hsP',Math.round(c.hsP*100),1,64)+' %','of the new ones')+rvF('Up to',rvIn('hsD1',c.hsD[1],1,64),'days already played')+rvF('Skill spread',rvIn('spread',c.spread,.1,64),'1 normal, 0 even, 2 wide')+'</div>'+
+  rvF('Skill spread',rvIn('spread',c.spread,.1,64),'1 normal, 0 even, 2 wide')+'</div>'+
   '<div class="facts"><button class="btn" data-act="rvMoreSave">'+ic('check')+'Save</button></div>'}
 
 // learn from real players: World Rankings entries + play time from saves (+ the planet boards, names, themes and plaques)
@@ -5593,8 +5593,8 @@ Object.assign(ACT,{
     if(!ch.length){toast('No changes');return}rvKeep(b=>ch.includes(b.tier));c.tiers=T;await rvSave('Saved: '+ch.map(k=>T[k].n).join(', '))},
   rvTierAdd:async()=>{const c=S.rv.cfg;const C=rvC();const k='k'+Object.keys(C.tiers).length+rvNow().toString(36).slice(-3);c.tiers=JSON.parse(JSON.stringify(C.tiers));c.tiers[k]={n:'New kind',mpd:[45,60],q:[.3,.7],skip:.18,wd:[1,1,1,1,1,1,1],w:0};S.rv.open.tiers=true;render()},
   rvMoreSave:async()=>{const c=S.rv.cfg;const C=rvC();const n=(k,d)=>{const v=rvNum(k);return v==null?d:v};
-    const mj=Math.max(0,Math.min(80,n('mj',C.mj*100)))/100,churn=Math.max(0,Math.min(50,n('churn',C.churn*100)))/100,hsP=Math.max(0,Math.min(100,n('hsP',C.hsP*100)))/100,hsD1=Math.max(0,n('hsD1',C.hsD[1])),spread=Math.max(0,Math.min(3,n('spread',C.spread)));
-    if(mj!==C.mj||hsD1!==C.hsD[1]||hsP!==C.hsP)rvKeep();c.mj=mj;c.churn=churn;c.hsP=hsP;c.hsD=[Math.min(C.hsD[0],hsD1),hsD1];c.spread=spread;
+    const mj=Math.max(0,Math.min(80,n('mj',C.mj*100)))/100,churn=Math.max(0,Math.min(50,n('churn',C.churn*100)))/100,spread=Math.max(0,Math.min(3,n('spread',C.spread)));
+    if(mj!==C.mj)rvKeep();c.mj=mj;c.churn=churn;c.spread=spread;
     c.rec=Object.assign({},C.rec,{on:rvChk('recOn'),d:[n('recD0',C.rec.d[0]),n('recD1',C.rec.d[1])].sort((a,b)=>a-b),b:[n('recB0',C.rec.b[0]*100)/100,n('recB1',C.rec.b[1]*100)/100].sort((a,b)=>a-b),cap:n('recCap',C.rec.cap*100)/100});
     await rvSave('Saved')},
   rvBulkSave:async()=>{const c=S.rv.cfg;const C=rvC();const sp=Math.max(0,Math.min(500,rvNum('bSp')??C.sp*100))/100;const wd=RV_WD.map((_,i)=>Math.max(0,Math.min(10,rvNum('bWd'+i)??1)));
