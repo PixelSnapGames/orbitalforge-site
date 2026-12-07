@@ -10,9 +10,10 @@
    - The boards: board/ is the game itself showing the real boards (copied in from here) with the rivals added the way the
      game adds them; RIVAL marks them there only. Tap one to change it.
    - Only what pays out stays real: weekly titles, podium weeks, record themes and World Champion count real players only. */
-S.rv={ld:false,err:null,noRules:false,cfg:null,busy:false,cal:'',q:'',ed:null,show:40,vw:{b:'level',k:'',wk:false,g:3,st:'',at:0,planets:{}},add:{tier:'regular'},open:{}};
+S.rv={ld:false,err:null,noRules:false,cfg:null,busy:false,cal:'',q:'',ed:null,show:40,vw:{b:'level',k:'',wk:false,g:3,st:'',at:0,planets:{}},add:{tier:'common'},open:{}};
 {const sec={k:'rivals',n:'Rivals',ic:'users',pages:[['rivals','Rivals','users']]};const i=SECTIONS.findIndex(s=>s.k==='inbox');SECTIONS.splice(i<0?SECTIONS.length:i,0,sec);SEC.rivals=sec;PAGE.rivals={sec:'rivals',n:'Rivals',ic:'users'}}
 const RV_WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const RV_MIX={common:6,slow:4,fast:4,speedy:3,ultra:2,legendary:1};
 const RV_FAM=[['lb','Level & Credits'],['lbw','This week'],['sal','Salvage'],['world','World Rankings'],['qsp','Planet boards']];
 const RV_WR=[['xp','Commander Level'],['cr','Credits'],['gv','Galaxy Value'],['pr','Prestige'],['mi','Miner'],['as','Rock Smasher'],['me','Meteor Catcher'],['sh','Shiny Hunter'],['bf','Booster Finder'],['ct','Contractor'],['co','Colonizer'],['re','Relic Hunter'],['rv','Rover Pilot'],['sm','Smelter'],['cf','Crafter'],['fg','Forge Master'],['dy','Dedicated'],['cl','Collector'],['sv','Survival'],['ot','Overtime'],['dd','Deep Diver'],['rb','Rock Breaker'],['hu','Hunter'],['ha','Hauler'],['bh','Big Haul'],['cb','Combo King']];
 function rvNow(){return Date.now()}
@@ -52,7 +53,7 @@ VIEWS.rivals=()=>{const R=S.rv;let h=head('Rivals','Extra players on the game\'s
   h+=rvBoardsHTML();
   if(R.ed){const b=all.find(x=>x.id===R.ed);if(b)h+=rvEdHTML(b,t)}
   h+=rvJoinHTML(c,t);
-  h+=rvCard('tiers','Kinds of players','Each one is a kind. Changes start from now: nobody loses what they have.',rvTiersHTML(c),false);
+  h+=rvCard('tiers','Kinds of players','Each one is a kind. Changes start from now: nobody loses what they have.'+(c.cal&&c.cal.top?' The #1 real player'+(c.cal.top.n?', '+esc(c.cal.top.n)+',':'')+' plays about '+c.cal.top.mpd+' min a day (Legendary plays like that).':''),rvTiersHTML(c),false);
   h+=rvCard('all','Everyone',here.length+' here, '+soon.length+' coming. Tap one to change them.',rvListHTML(all,t),true);
   h+=rvCard('more','Records and more','Records nobody passes, day-to-day variation, quitting, head starts.',rvMoreHTML(c),false);
   const cal=c.cal;h+=rvCard('cal','Learned from real players',cal?'From '+cal.n+' players, '+rvWhen(cal.at)+'.'+(cal.mpd?' A real player plays about '+Math.round(cal.mpd)+' min on a day they play.':''):'Not yet.',
@@ -126,7 +127,8 @@ function rvListHTML(all,t){const R=S.rv;const q=nameKey(R.q);let L=all.slice().s
 
 /* ---------- joining ---------- */
 function rvJoinHTML(c,t){const R=S.rv;const segs=(c.segs||[]).slice().sort((a,b)=>a.t0-b.t0);const flow=segs.filter(s=>s.k==='flow').pop();
-  let b='';if(!segs.length&&!(c.man||[]).length)b+='<div class="sub">Nobody yet. They don\'t all show up at once: they join one by one, at the times people play.</div><div class="rvGrid">'+rvF('First group',rvIn('jN',20,1,80),'how many')+rvF('Over',rvIn('jD',10,1,80),'days')+rvF('Then',rvIn('jR',2,.5,80),'new ones a week')+'</div>'+
+  let b='';if(!segs.length&&!(c.man||[]).length)b+='<div class="sub">Nobody yet. They don\'t all show up at once: they join one by one, at the times people play, all just starting out.</div><div class="rvSub">First group</div><div class="rvGrid">'+
+      Object.entries(c.tiers).map(([k,x])=>rvF(esc(x.n),rvIn('jM_'+k,RV_MIX[k]||0,1,70),Math.round(x.mpd[0])+'–'+Math.round(x.mpd[1])+' min a day')).join('')+'</div><div class="rvGrid">'+rvF('Over',rvIn('jD',10,1,80),'days')+rvF('Then',rvIn('jR',2,.5,80),'new ones a week (any kind)')+'</div>'+
     '<div class="facts"><button class="btn" data-act="rvStart"'+(R.busy?' disabled':'')+'>'+ic('check')+'Start: they begin joining now</button></div>';
   else{b+='<div class="sub">'+segs.map(s=>s.k==='ramp'?'<b>'+s.n+'</b> over '+s.d+' days from '+new Date(s.t0).toLocaleDateString():'about <b>'+Math.round(s.r*7*10)/10+'</b> a week from '+new Date(s.t0).toLocaleDateString()).join(' · ')+'</div>'+
     '<div class="rvGrid">'+rvF('New ones a week',rvIn('jR',flow?Math.round(flow.r*7*10)/10:0,.5,80),'from now on (0: no more)')+rvF('At most',rvIn('jMax',c.max,10,90),'in all')+'</div>'+
@@ -163,8 +165,11 @@ async function rvCalibrate(){const R=S.rv;const step=m=>{R.cal=m;soonRender()};
       got.forEach((L,k)=>{const rs=L.filter(x=>byU[x.id]).map(x=>({min:byU[x.id].min,v:+x.data.v||0,bh:byU[x.id].f.bh||0}));if(rs.length)planets.push({pl:g+k,rows:rs})})}
     step('Reading names…');const taken={};try{(await rvReadAll('names')).forEach(x=>{taken[x.id]=1})}catch(e){}
     if(rows.length<3)throw new Error('Only '+rows.length+' real players have both a World Rankings entry and a save. It needs at least 3.');
-    mp.sort((a,b)=>a-b);const cal=RVC.calibrate(rows,{planets,th:Object.entries(th),pq:Object.entries(pq),dnS:W.length?dn/W.length:.75,taken,mpd:mp.length?mp[mp.length>>1]:null});
-    R.cfg.cal=cal;await rvSave('Learned from '+cal.n+' real players')}
+    let top=null;for(const x of W.slice().sort((a,b)=>(+(b.data||{}).xp||0)-(+(a.data||{}).xp||0))){const d=x.data||{};if(hid[x.id]||!(play[x.id]>0)||!(d.dy>0))continue;top={n:d.dn||csName(d.c1,d.c2,d.n)||'',mpd:Math.round(play[x.id]/60/d.dy)};break}
+    mp.sort((a,b)=>a-b);const cal=RVC.calibrate(rows,{planets,th:Object.entries(th),pq:Object.entries(pq),dnS:W.length?dn/W.length:.75,taken,mpd:mp.length?mp[mp.length>>1]:null,top});
+    R.cfg.cal=cal;const T=R.cfg.tiers=R.cfg.tiers||{};
+    if(top&&top.mpd>=20&&top.mpd<=600&&!(T.legendary&&T.legendary.mine)){rvKeep(b=>b.tier==='legendary');T.legendary=Object.assign({},RVC.TIERS.legendary,T.legendary||{},{mpd:[Math.round(top.mpd*.9),Math.round(top.mpd*1.1)]})}
+    await rvSave('Learned from '+cal.n+' real players')}
   catch(e){toast(fsErr(e),'err')}finally{R.cal='';soonRender()}}
 function rvId(){const t=rvNow().toString(36);return RVC.uidOf('man|'+t+'|'+Math.random())}
 Object.assign(ACT,{
@@ -176,17 +181,18 @@ Object.assign(ACT,{
   rvVwB:el=>{S.rv.vw.b=el.dataset.v;S.rv.vw.k=el.dataset.v==='salvage'?'sv':el.dataset.v==='world'?(S.rv.vw.k&&RV_WR.some(x=>x[0]===S.rv.vw.k)?S.rv.vw.k:'ot'):'';render();if(S.rv.vw.b==='planet')rvVwLoad();else rvVwShow()},
   rvVwK:el=>{S.rv.vw.k=el.dataset.v;render();rvVwShow()},
   rvVwG:()=>{const g=Math.max(0,Math.min(99,Math.round(rvNum('vwG')??3)));S.rv.vw.g=g;rvVwLoad()},
-  rvStart:async()=>{const R=S.rv,c=R.cfg;const n=Math.max(1,Math.min(200,Math.round(rvNum('jN')??20))),d=Math.max(1,Math.min(60,rvNum('jD')??10)),w=Math.max(0,Math.min(100,rvNum('jR')??2));
-    const t=rvNow();c.segs=[{id:'r'+t.toString(36),k:'ramp',t0:t,n,d}];if(w>0)c.segs.push({id:'f'+t.toString(36),k:'flow',t0:t+d*DAY,r:w/7});await rvSave(n+' join over '+d+' days, then about '+w+' a week')},
+  rvStart:async()=>{const R=S.rv,c=R.cfg;const mix={};let n=0;for(const k of Object.keys(rvC().tiers)){const v=Math.max(0,Math.min(200,Math.round(rvNum('jM_'+k)??0)));if(v){mix[k]=v;n+=v}}
+    if(!n){toast('Pick how many of each kind','err');return}const d=Math.max(1,Math.min(60,rvNum('jD')??10)),w=Math.max(0,Math.min(100,rvNum('jR')??2));
+    const t=rvNow();c.segs=[{id:'r'+t.toString(36),k:'ramp',t0:t,n,d,mix,fresh:1}];if(w>0)c.segs.push({id:'f'+t.toString(36),k:'flow',t0:t+d*DAY,r:w/7});await rvSave(n+' join over '+d+' days, then about '+w+' a week')},
   rvRate:async()=>{const c=S.rv.cfg;const w=Math.max(0,Math.min(100,rvNum('jR')??0)),mx=Math.max(0,Math.min(2000,Math.round(rvNum('jMax')??c.max??400)));const t=rvNow();
     c.segs=(c.segs||[]).concat([{id:'f'+t.toString(36),k:'flow',t0:t,r:w/7}]);c.max=mx;await rvSave(w?'About '+w+' new a week from now on':'No more new ones')},
   rvMore:async()=>{const c=S.rv.cfg;const t=rvNow();const last=(c.segs||[]).filter(s=>s.k==='flow').pop();c.segs=(c.segs||[]).concat([{id:'r'+t.toString(36),k:'ramp',t0:t,n:10,d:5}]);if(last&&last.r)c.segs.push({id:'f'+(t+1).toString(36),k:'flow',t0:t+5*DAY,r:last.r});await rvSave('10 more join over the next 5 days')},
-  rvAdd:async()=>{const c=S.rv.cfg;const tier=rvVal('aT')||'regular';const nm=(rvVal('aN')||'').trim();if(nm&&!RVC.okName(nm)){toast('Names: 3 to 16 letters, numbers, spaces, _ . -','err');return}
+  rvAdd:async()=>{const c=S.rv.cfg;const tier=rvVal('aT')||'common';const nm=(rvVal('aN')||'').trim();if(nm&&!RVC.okName(nm)){toast('Names: 3 to 16 letters, numbers, spaces, _ . -','err');return}
     const id=rvId();c.man=(c.man||[]).concat([{id,born:rvNow()+(.5+Math.random()*3)*HOUR,tier}]);if(nm){c.ov=c.ov||{};c.ov[id]={n:nm}}S.rv.add.tier=tier;S.rv.ed=id;await rvSave((nm||'A new rival')+' joins in the next few hours')},
   rvTierSave:async()=>{const c=S.rv.cfg;const C=rvC();const T=JSON.parse(JSON.stringify(C.tiers));const ch=[];
     for(const k of Object.keys(T)){const x=T[k];const n=f=>rvNum('t_'+k+'_'+f);const o=JSON.stringify(x);x.n=(rvVal('t_'+k+'_n')||x.n).slice(0,24);
       x.mpd=[n('m0')??x.mpd[0],n('m1')??x.mpd[1]].map(v=>Math.max(0,Math.min(600,v))).sort((a,b)=>a-b);x.q=[n('q0')??x.q[0]*100,n('q1')??x.q[1]*100].map(v=>Math.max(1,Math.min(99,v))/100).sort((a,b)=>a-b);
-      x.skip=Math.max(0,Math.min(90,n('s')??x.skip*100))/100;x.w=Math.max(0,n('w')??x.w);x.wd=RV_WD.map((_,i)=>Math.max(0,Math.min(10,n('d'+i)??x.wd[i])));if(JSON.stringify(x)!==o)ch.push(k)}
+      x.skip=Math.max(0,Math.min(90,n('s')??x.skip*100))/100;x.w=Math.max(0,n('w')??x.w);x.wd=RV_WD.map((_,i)=>Math.max(0,Math.min(10,n('d'+i)??x.wd[i])));if(JSON.stringify(x)!==o){x.mine=1;ch.push(k)}}
     if(!ch.length){toast('No changes');return}rvKeep(b=>ch.includes(b.tier));c.tiers=T;await rvSave('Saved: '+ch.map(k=>T[k].n).join(', '))},
   rvTierAdd:async()=>{const c=S.rv.cfg;const C=rvC();const k='k'+Object.keys(C.tiers).length+rvNow().toString(36).slice(-3);c.tiers=JSON.parse(JSON.stringify(C.tiers));c.tiers[k]={n:'New kind',mpd:[45,60],q:[.3,.7],skip:.18,wd:[1,1,1,1,1,1,1],w:0};S.rv.open.tiers=true;render()},
   rvMoreSave:async()=>{const c=S.rv.cfg;const C=rvC();const n=(k,d)=>{const v=rvNum(k);return v==null?d:v};
