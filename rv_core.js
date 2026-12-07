@@ -1,0 +1,198 @@
+/* Orbital Forge: the extra players on the boards (Joe, Dec 7 2026). One copy of this file is in the Command Center
+   (rv_core.js) and the same text is in the game (its "pop" module), so both work every number out the same way.
+   Everything here is a pure function of the settings (config/pop), what the Command Center learned from real players
+   (config/pop.cal), and the time: nothing is stored per player, and nothing is written to the boards themselves.
+   - Who: they join over time: a first group spread over a few days, then a steady trickle (segments, never rewritten:
+     changing the rate starts a new segment, so everyone already here stays). Each one is made from their id: a name, a
+     look (theme, plaque, picked like real players pick them), a skill, how long they play a day, and when.
+   - How far: minutes played. Every day they're on (some days they skip, some stop for good) they play about 50-60
+     minutes in two sittings, so their numbers move while they're "on". Each number is what real players with that many
+     minutes played have (the Command Center measures it: percentiles by minutes played), at their skill.
+   - Records: when a board's top real number hasn't moved for 2-3 weeks, one of the strongest of them sets a new one, a
+     little over it (lbm/{key} remembers when the top last moved and the records they set, so every phone agrees).
+   - The Command Center can change any one of them (name, skill, minutes, pause, take off). */
+(function(root){
+'use strict';
+const DAY=864e5,HOUR=36e5,MIN=6e4;
+const DEF={on:false,seed:'of',max:400,mpd:[50,60],mj:12,skip:.18,churn:.03,hsP:.25,hsD:[3,35],spread:1,
+  rec:{on:true,d:[14,21],b:[.01,.04],cap:.08},segs:[],ov:{}};
+// the numbers a world entry carries (and two made from the Survival record: sw wave, ss seconds)
+const WF=['xp','cr','gv','pr','mi','as','me','sh','bf','ct','co','re','rv','sm','cf','fg','dy','cl','sw','ss','ot','dd','rb','hu','ha','bh','cb','lv'];
+const WW=['xp','ha','rb','fg'];
+// records only where "a little over" means something (not days played, not things owned, not the weekly boards)
+const NOREC={dy:1,cl:1,lv:1,ss:1,sw:1};
+const SMALL={pr:1,dd:1,co:1};
+function h32(s){s=String(s);let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995)>>>0;h^=h>>>15;return h>>>0}
+function rnd(){return h32(Array.prototype.join.call(arguments,'|'))/4294967296}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function gauss(a,b){return Math.sqrt(-2*Math.log(Math.max(1e-9,a)))*Math.cos(6.283185*b)}
+const AB='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+function uidOf(k){let s='';for(let i=0;i<28;i++)s+=AB[h32(k+'#'+i)%62];return s}
+function cfgOf(c){const C=Object.assign({},DEF,c||{});C.rec=Object.assign({},DEF.rec,(c&&c.rec)||{});C.ov=C.ov||{};C.segs=Array.isArray(C.segs)?C.segs:[];return C}
+
+/* ---------- names ---------- */
+const NM_A=['Nova','Shadow','Ghost','Blaze','Frost','Viper','Pixel','Rogue','Echo','Drift','Comet','Astro','Zero','Volt','Onyx','Cosmo','Orion','Lunar','Solar','Storm','Raven','Wolf','Hex','Jinx','Nyx','Kai','Zed','Ash','Rex','Ace','Max','Neo','Sky','Ion','Flux','Dash','Bolt','Rift','Vex','Grim','Mav','Kilo','Juno','Atlas','Titan','Ember','Sable','Cyan','Mint','Rook','Fang','Byte','Glitch','Sly','Duke','Ozzy','Taco','Mango','Pickle','Noodle','Biscuit','Waffle','Bean','Moose','Panda','Otter','Koala','Gecko','Yeti','Kraken','Golem','Mantis','Hawk','Lynx','Puma','Cobra','Raptor','Falcon','Crow','Bear','Fox','Tiger','Shark','Orca'];
+const NM_B=['Rider','Hunter','Miner','Pilot','Runner','King','Lord','Boss','Master','Slayer','Smith','Walker','Breaker','Maker','Star','Fire','Blade','Storm','Wing','Heart','Born','Fall','Light','Byte','Core','Rock','Haul','Drop','Forge','Zone','Craft','Dust','Moon','Sun','Void','Wave','Jet','Gear','Bit','Bot'];
+const NM_F=['jake','tyler','mia','emma','noah','liam','ava','zoe','ethan','mason','lucas','chloe','ella','owen','caleb','ryan','kyle','josh','matt','nick','sam','alex','jordan','taylor','cole','dylan','logan','hunter','gavin','brady','luis','carlos','diego','maria','sofia','andre','marcus','derek','trey','jay','tj','cj','bri','kat','lexi','abby','nate','ben','will','drew','evan','sean','tony','vince','mike','dan','chris','zach','luke','isaac'];
+const NM_S=['gaming','plays','yt','x','tv','irl','jr','sr','official','99','69','420','01','07','13','21','23','24','88','777'];
+function okName(n){return n.length>=3&&n.length<=16&&/^[A-Za-z0-9]([A-Za-z0-9 _.-]*[A-Za-z0-9])?$/.test(n)&&!/[ _.-][ _.-]/.test(n)
+  &&!/(admin|moderator|pixelsnap|orbitalforge|official|support|staff|developer|dev)/i.test(n.replace(/[ _.-]/g,''))}
+function makeName(id,taken){const R=k=>rnd(id,'nm',k);const pick=(L,k)=>L[Math.floor(R(k)*L.length)];
+  for(let t=0;t<12;t++){let n;const p=R('p'+t);const num=()=>String(Math.floor(R('d'+t)*(R('dl'+t)<.5?100:2000)));
+    if(p<.2)n=pick(NM_A,'a'+t)+pick(NM_B,'b'+t);
+    else if(p<.38)n=pick(NM_F,'f'+t)+num();
+    else if(p<.52)n=pick(NM_A,'a'+t)+num();
+    else if(p<.62)n=pick(NM_F,'f'+t)+'_'+pick(NM_A,'a'+t).toLowerCase();
+    else if(p<.7){const f=pick(NM_F,'f'+t);n=f.charAt(0).toUpperCase()+f.slice(1)+pick(NM_S,'s'+t)}
+    else if(p<.78)n=pick(NM_A,'a'+t).toLowerCase()+pick(NM_B,'b'+t).toLowerCase();
+    else if(p<.85)n='x'+pick(NM_A,'a'+t)+'x';
+    else if(p<.92)n=pick(NM_A,'a'+t)+' '+pick(NM_B,'b'+t);
+    else{const sy=['ka','ri','zo','vex','lo','mi','ra','ty','qu','an','el','or','is','ux','yn','ar'];let s='';const L=2+Math.floor(R('L'+t)*2);for(let i=0;i<L;i++)s+=sy[Math.floor(R('y'+t+i)*sy.length)];n=s.charAt(0).toUpperCase()+s.slice(1)}
+    n=n.slice(0,16);const key=n.toLowerCase().replace(/[ _.-]/g,'');if(okName(n)&&!(taken&&taken[key]))return n}
+  return 'Pilot'+Math.floor(rnd(id,'nmx')*9000+1000)}
+
+/* ---------- who's here ---------- */
+// an hour of the day (UTC) when people in the Americas are up: mostly afternoon and evening there
+function hourOf(k){for(let t=0;t<16;t++){const h=rnd(k,'h',t)*24;const w=.15+Math.exp(-Math.pow(((h-23.5+36)%24-12)/4.2,2)/2);if(rnd(k,'ha',t)<w)return h}return 23}
+function mk(C,key,i,born){const R=a=>rnd(key,i,a);const id=uidOf(C.seed+'|'+key+'|'+i);
+  // skill: most in the middle, a few strong ones, a few beginners
+  const s=R('qs');let q=s<.12?.84+R('q1')*.14:s<.25?.06+R('q2')*.2:.25+R('q3')*.55;
+  const mpd=C.mpd[0]+R('m')*Math.max(0,C.mpd[1]-C.mpd[0]);
+  const skip=clamp(C.skip*(.4+R('sk')*1.2),0,.85);
+  const life=C.churn>0?Math.max(1,Math.ceil(Math.log(1-R('l')*.9999)/Math.log(1-Math.min(.9,C.churn)))):1e9; // weeks they keep playing
+  const hs=R('hs')<C.hsP?C.hsD[0]+R('hd')*Math.max(0,C.hsD[1]-C.hsD[0]):0;               // days already played, if any
+  const h1=(hourOf(id+'a')+24)%24,h2=(h1+3+R('g')*5)%24;
+  return {id,key,i,born,q,mpd,skip,life,hs,h1,h2,sal:.55+R('sal')*.4}}
+function segsOf(C){return C.segs.slice().filter(s=>s&&s.t0>0).sort((a,b)=>a.t0-b.t0)}
+// everyone who has joined by `until` (sorted by when), with the Command Center's changes on top
+function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];
+  for(let si=0;si<S.length;si++){const s=S[si];const end=si+1<S.length?S[si+1].t0:Infinity;const key=s.id||('s'+s.t0);
+    if(s.k==='ramp'){const n=Math.max(0,Math.min(1000,s.n|0)),d=Math.max(.05,+s.d||2);
+      for(let i=0;i<n;i++){let t=s.t0+rnd(key,i,'t')*d*DAY;const day=Math.floor(t/DAY);t=day*DAY+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t))}}
+    else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
+      for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;const day=Math.floor(t/DAY);let tt=day*DAY+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
+        if(tt<end&&tt<=until)out.push(mk(C,key,i,tt))}}}
+  out.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
+  const L=out.slice(0,Math.max(0,C.max|0));const res=[];
+  for(const b of L){const o=C.ov[b.id];if(o){if(o.del)continue;if(o.q!=null)b.q=clamp(+o.q,.01,.99);if(o.mpd!=null)b.mpd=clamp(+o.mpd,0,600);if(o.skip!=null)b.skip=clamp(+o.skip,0,.95);
+      if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;if(o.hs!=null)b.hs=+o.hs}
+    res.push(b)}
+  return res}
+
+/* ---------- when they play ---------- */
+function dayOf(C,b,d){const d0=Math.floor(b.born/DAY);if(d<d0)return null;if(b.stop&&d*DAY>=b.stop)return null;if((d-d0)/7>=b.life)return null;
+  if(rnd(b.id,'d',d,'sk')<b.skip)return null;const m=clamp(b.mpd+(rnd(b.id,'d',d,'j')*2-1)*C.mj,5,600);if(!(m>0))return null;
+  const f=.3+rnd(b.id,'d',d,'f')*.3;const a=d*DAY+b.h1*HOUR+(rnd(b.id,'d',d,'o1')*2-1)*45*MIN,c=d*DAY+b.h2*HOUR+(rnd(b.id,'d',d,'o2')*2-1)*60*MIN;
+  return [[a,m*f],[c,m*(1-f)]]}
+function sesMin(s,b,t){let m=0;for(const [a,len] of s){if(a<b.born)continue;m+=clamp((t-a)/MIN,0,len)}return m}
+// minutes played by t (and the days they played on), from a running total kept per day
+const MEMO=new Map();
+function memo(C,b){const k=b.id+'|'+b.born+'|'+b.mpd+'|'+b.skip+'|'+b.life+'|'+(b.stop||0)+'|'+C.mj;let m=MEMO.get(k);if(!m){m={d0:Math.floor(b.born/DAY),cm:[0],cd:[0]};MEMO.set(k,m);if(MEMO.size>5000)MEMO.clear()}return m}
+function upTo(C,b,m,d){while(m.d0+m.cm.length-1<d){const dd=m.d0+m.cm.length-1;const s=dayOf(C,b,dd);const n=s?sesMin(s,b,(dd+1)*DAY):0;m.cm.push(m.cm[m.cm.length-1]+n);m.cd.push(m.cd[m.cd.length-1]+(n>0?1:0))}}
+function mins(C,b,t){if(t<b.born)return 0;const m=memo(C,b);const d=Math.floor(t/DAY);upTo(C,b,m,d);const s=dayOf(C,b,d);return b.hs*b.mpd+m.cm[d-m.d0]+(s?sesMin(s,b,t):0)}
+function days(C,b,t){if(t<b.born)return 0;const m=memo(C,b);const d=Math.floor(t/DAY);upTo(C,b,m,d);const s=dayOf(C,b,d);return Math.round(b.hs*(1-b.skip))+m.cd[d-m.d0]+(s&&sesMin(s,b,t)>0?1:0)}
+function playing(C,b,t){const s=dayOf(C,b,Math.floor(t/DAY));if(!s)return false;for(const [a,len] of s)if(a>=b.born&&t>=a&&t<a+len*MIN)return true;return false}
+function quit(C,b,t){if(b.stop&&t>=b.stop)return true;return (t-b.born)/(7*DAY)>=b.life}
+
+/* ---------- how far that gets you (what real players with that many minutes have) ---------- */
+const PQ=[.1,.25,.5,.75,.9];
+function quant(v,q){if(!v)return 0;if(q<=.1)return v[0]*Math.pow(q/.1,1.3);if(q>=.9)return v[4]*(1+(q-.9)*2.5);let k=1;while(PQ[k]<q)k++;const u=(q-PQ[k-1])/(PQ[k]-PQ[k-1]);return v[k-1]+(v[k]-v[k-1])*u}
+function cv(cal,f,M,q){const F=cal&&cal.f&&cal.f[f],X=cal&&cal.x;if(!F||!X||!X.length||!(M>0))return 0;
+  if(M<=X[0])return quant(F[0],q)*M/X[0];
+  let j=0;while(j<X.length&&X[j]<M)j++;
+  if(j>=X.length){const n=X.length-1;const b=quant(F[n],q);if(n<1||!(b>0))return b;const a=quant(F[n-1],q);const sl=a>0?Math.log(b/a)/Math.log(X[n]/X[n-1]):1;return b*Math.pow(M/X[n],clamp(sl,0,1.5)*.7)}
+  const x0=X[j-1],x1=X[j];const u=(Math.log(M)-Math.log(x0))/(Math.log(x1)-Math.log(x0));const a=quant(F[j-1],q),b=quant(F[j],q);
+  if(a>0&&b>0)return Math.exp(Math.log(a)+(Math.log(b)-Math.log(a))*u);return a+(b-a)*u}
+// their skill at one thing: their overall skill, give or take (some are better at Salvage, some at the Foundry)
+function qk(C,b,f){if(f==='lv'||f==='pr'||f==='gv'||f==='cr')f='xp';if(f==='ss')f='sw';return clamp(b.q+.12*C.spread*gauss(rnd(b.id,f,1),rnd(b.id,f,2)),.02,.985)}
+function num(C,cal,b,f,M){const v=cv(cal,f,M,qk(C,b,f));return isFinite(v)&&v>0?v:0}
+
+/* ---------- how they look ---------- */
+function pickW(L,r){if(!Array.isArray(L)||!L.length)return '';let s=0;for(const x of L)s+=x[1];let u=r*s;for(const x of L){u-=x[1];if(u<=0)return x[0]}return L[L.length-1][0]}
+function look(cfg,cal,b){const C=cfgOf(cfg);const o={};const cs=(root.RVC&&RVC.cs)||[40,40];
+  o.c1=Math.floor(rnd(b.id,'c1')*cs[0]);o.c2=Math.floor(rnd(b.id,'c2')*cs[1]);o.n=Math.floor(rnd(b.id,'cn')*100);
+  const dnS=cal&&cal.dnS!=null?cal.dnS:.75;if(b.n)o.dn=b.n;else if(rnd(b.id,'hasdn')<dnS)o.dn=makeName(b.id,cal&&cal.taken);
+  const th=b.th!=null?b.th:pickW(cal&&cal.th,rnd(b.id,'th'));if(th&&th!=='-')o.th=th;
+  const pq=b.pq!=null?b.pq:pickW(cal&&cal.pq,rnd(b.id,'pq'));if(pq&&pq!=='-')o.pq=pq;
+  return o}
+
+/* ---------- a week ---------- */
+function weekStart(wk){const m=/^(\d{4})_(\d{2})$/.exec(String(wk||''));if(!m)return 0;const y=+m[1],w=+m[2];const j4=new Date(Date.UTC(y,0,4));return Date.UTC(y,0,4-((j4.getUTCDay()+6)%7))+(w-1)*7*DAY}
+function weekOf(t){const d=new Date(t);const day=(d.getUTCDay()+6)%7;const th=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day+3));const y=th.getUTCFullYear();const w1=new Date(Date.UTC(y,0,4));const w=1+Math.round(((th-w1)/DAY-3+((w1.getUTCDay()+6)%7))/7);return y+'_'+String(w).padStart(2,'0')}
+
+/* ---------- their entry on a board (or null when they're not on it) ---------- */
+// col: 'lb' | 'world' | 'sva' | 'ota' | 'lbw_2026_49' | 'svw_…' | 'otw_…' | 'worldw_…' | 'qsp/12/best'
+// cap: {key: the real top number} on the all-time boards: without a record they stay under it (each a little under)
+function capOf(cap,b,key,v){const c=cap&&cap[key];if(!(c>0)||!(v>0))return v;const lim=Math.floor(c*(.94+.05*rnd(b.id,key,'cap')));return Math.min(v,Math.max(0,lim))}
+function entry(cfg,cal,b,col,t,rec,cap){const C=cfgOf(cfg);if(t<b.born)return null;let m=/^(lbw|svw|otw|worldw)_(\d{4}_\d{2})$/.exec(col);let wk=null,w0=0,w1=0;
+  if(m){wk=m[2];w0=weekStart(wk);w1=w0+7*DAY;if(t<w0||b.born>=w1)return null;t=Math.min(t,w1-1)}
+  const M=mins(C,b,t);if(!(M>0))return null;const N=f=>num(C,cal,b,f,M);const R=k=>rec&&rec[k]||0;
+  const xp=Math.max(Math.floor(N('xp')),R('xp'));const L=look(C,cal,b);
+  const base=Object.assign({},L,{lv:Math.max(1,Math.floor(N('lv'))),ch:b.q>.78?Math.floor(Math.max(0,(t-b.born)/(7*DAY))*(b.q-.78)*1.6):0,vt:0});
+  if(rec&&rec.lv)base.lv=Math.max(base.lv,rec.lv);
+  const wkMin=()=>M-mins(C,b,Math.max(b.born,w0));
+  const svOf=(u)=>{const sw=Math.floor(N('sw')*u);if(sw<1)return null;const ss=Math.max(1,Math.floor(N('ss')*(.85+.15*u)));return {sw:Math.min(400,sw),ss:Math.min(86400,ss)}};
+  if(col==='lb'){const K=(k,v)=>Math.max(capOf(cap,b,k,v),R(k));const pr=K('pr',Math.floor(N('pr')));return Object.assign(base,{xp:K('xp',Math.floor(N('xp'))),cr:K('cr',Math.floor(N('cr'))),pr,gv:Number(Math.max(1,N('gv')).toPrecision(3))})}
+  if(m&&m[1]==='lbw'){if(!(wkMin()>0))return null;return Object.assign(base,{wg:Math.floor(N('gv')*(.9+.1*rnd(b.id,wk,'wg')))})}
+  if(m&&(m[1]==='svw'||m[1]==='otw')){if(!(wkMin()>0)||rnd(b.id,wk,'sal')>b.sal)return null;const u=.8+.2*rnd(b.id,wk,'u');
+    if(m[1]==='svw'){const s=svOf(u);if(!s)return null;return Object.assign(base,s,{sv:s.sw*1e5+s.ss})}
+    const ov=Math.floor(N('ot')*u);return ov>=1?Object.assign(base,{ov:Math.min(86400,ov)}):null}
+  if(col==='sva'){let s=svOf(1);if(s){const c=capOf(cap,b,'sv',s.sw*1e5+s.ss);if(c<s.sw*1e5+s.ss)s=c>=1e5?{sw:Math.floor(c/1e5),ss:c%1e5}:null}const r=R('sv');if(r&&(!s||r>s.sw*1e5+s.ss))s={sw:Math.floor(r/1e5),ss:r%1e5};if(!s)return null;return Object.assign(base,s,{sv:s.sw*1e5+s.ss})}
+  if(col==='ota'){const ov=Math.max(capOf(cap,b,'ot',Math.floor(N('ot'))),R('ot'));return ov>=1?Object.assign(base,{ov:Math.min(86400,ov)}):null}
+  if(col==='world'){const e=Object.assign({},base);for(const f of WF){if(f==='lv'||f==='sw'||f==='ss')continue;e[f]=Math.max(capOf(cap,b,f,f==='dy'?days(C,b,t):Math.floor(N(f))),R(f))}
+    const s=svOf(1);let sv=s?capOf(cap,b,'sv',s.sw*1e5+s.ss):0;if(R('sv')>sv)sv=R('sv');e.sv=sv;if(e.gv)e.gv=Number(e.gv.toPrecision(3));
+    e.cl=Math.max(e.cl,(e.th?1:0)+(e.pq?1:0));e.fo=Math.floor(N('rb')/40);e.fl=e.fo;e.ff=Math.floor(e.fo*.9);for(const k in e)if(e[k]===0&&WF.indexOf(k)>=0&&k!=='pr')delete e[k];return e}
+  if(m&&m[1]==='worldw'){if(!(wkMin()>0))return null;const M0=mins(C,b,Math.max(b.born,w0));const e=Object.assign({},base);let any=false;
+    for(const f of WW){const v=Math.floor(N(f)-num(C,cal,b,f,M0));if(v>0){e['w'+f]=v;any=true}}return any?e:null}
+  m=/^qsp\/(\d{1,3})\/best$/.exec(col);
+  if(m){const P=cal&&cal.pl&&cal.pl[m[1]];if(!P||M<P.m||rnd(b.id,'pl',m[1])>P.p)return null;const v=Math.max(capOf(cap,b,'qsp'+m[1],Math.floor(N('bh')*P.f*(.75+.35*rnd(b.id,'pl',m[1],'u')))),R('v'));return v>0?Object.assign(base,{v}):null}
+  return null}
+
+/* ---------- records ---------- */
+// the key for a board's number (the same number on the all-time boards shares one)
+function recKey(col,f){if(/^qsp\/\d+\/best$/.test(col))return 'qsp'+col.split('/')[1];if(col==='sva')return 'sv';if(col==='ota')return 'ot';if(col==='lb'||col==='world')return f;return null}
+function recField(key){return /^qsp/.test(key)?'v':key==='sv'?'sv':key==='ot'?'ov':key}
+// mem: {v: the top real number, at: since when, r:[{i: id, v, at, lv?, pr?}]}. Returns the record due now (or null).
+function recDue(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC||!RC.on||NOREC[key]||!top||!(top.v>0)||!mem)return null;
+  const R=mem.r||[];const best=R.reduce((a,x)=>Math.max(a,x.v||0),0);const cur=Math.max(top.v,best);
+  const last=Math.max(mem.at||t,R.reduce((a,x)=>Math.max(a,x.at||0),0));
+  const wait=(RC.d[0]+rnd(key,last,'w')*Math.max(0,RC.d[1]-RC.d[0]))*DAY;if(t<last+wait)return null;
+  // how much over: a little (a few seconds, one more wave, a percent or two), never past the cap over the real record
+  const b=RC.b[0]+rnd(key,last,'b')*Math.max(0,RC.b[1]-RC.b[0]);let v;
+  if(key==='sv'){const w=Math.floor(cur/1e5),s=cur%1e5;const ns=s+Math.max(4,Math.round(s*b));v=ns<100000?w*1e5+ns:(w+1)*1e5+30}
+  else if(SMALL[key])v=Math.floor(cur)+1;
+  else v=Math.max(Math.floor(cur)+1,Math.ceil(cur*(1+b)));
+  if(key==='sv'){if(Math.floor(v/1e5)>Math.floor(top.v/1e5)+1)return null}else if(!SMALL[key]&&v>top.v*(1+RC.cap))return null;else if(SMALL[key]&&v>top.v+2)return null;
+  // who: one of the strongest still playing (it's the same one on every phone)
+  const at0=last+wait;const live=bots.map(x=>({x,e:Math.max(at0,x.born+3*DAY)})).filter(o=>o.e<=t&&!quit(C,o.x,o.e)).sort((a,c)=>c.x.q-a.x.q||(a.x.id<c.x.id?-1:1)).slice(0,6);if(!live.length)return null;
+  const pk=live[Math.floor(rnd(key,last,'who')*live.length)];const who=pk.x,at=pk.e;const o={i:who.id,v,at};if(key==='xp'&&top.lv)o.lv=top.lv;if(key==='xp'&&top.pr!=null)o.pr=top.pr;return o}
+// each one's records, by key: {id: {xp: v, sv: v, qsp12: v, lv, pr}}
+function recMap(mems){const out={};for(const key in mems){const m=mems[key];if(!m||!m.r)continue;for(const x of m.r){const o=out[x.i]||(out[x.i]={});const f=/^qsp/.test(key)?key:key;o[f]=Math.max(o[f]||0,x.v||0);if(x.lv)o.lv=Math.max(o.lv||0,x.lv);if(x.pr!=null)o.pr=Math.max(o.pr||0,x.pr)}}return out}
+// the record numbers a bot carries on one board's entry
+function recFor(map,id,col){const m=map&&map[id];if(!m)return null;if(/^qsp\/\d+\/best$/.test(col)){const k='qsp'+col.split('/')[1];return m[k]?{v:m[k]}:null}return m}
+
+/* ---------- what the Command Center learns from real players ---------- */
+// rows: [{min: minutes played, f:{xp,cr,...}}], plus planets [{pl, rows:[{min, v, bh}]}], th/pq counts, names
+function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P.length<3)return null;
+  const ms=P.map(r=>r.min).sort((a,b)=>a-b);const lo=Math.max(5,ms[0]),hi=Math.max(lo*4,ms[ms.length-1]*1.15);const NB=16;const x=[];
+  for(let i=0;i<NB;i++)x.push(Math.round(Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*i/(NB-1))));
+  const bw=.55;const f={};
+  for(const k of WF){const S=[];for(const c of x){const W=[];for(const r of P){const v=r.f[k];if(v==null||!isFinite(v))continue;const d=(Math.log(r.min)-Math.log(c))/bw;const w=Math.exp(-d*d/2);if(w>1e-4)W.push([v,w])}
+      if(!W.length){S.push([0,0,0,0,0]);continue}W.sort((a,b)=>a[0]-b[0]);const tot=W.reduce((a,z)=>a+z[1],0);
+      S.push(PQ.map(q=>{let acc=0;for(const [v,w] of W){acc+=w;if(acc>=q*tot)return v}return W[W.length-1][0]}))}
+    // never down as minutes go up
+    for(let j=1;j<S.length;j++)for(let p=0;p<5;p++)S[j][p]=Math.max(S[j][p],S[j-1][p]);
+    for(const s of S)for(let p=1;p<5;p++)s[p]=Math.max(s[p],s[p-1]);
+    f[k]=S.map(s=>s.map(v=>v>=100?Math.round(v):Math.round(v*100)/100))}
+  const cal={v:1,at:Date.now(),n:P.length,x,f};
+  // planets: how a planet's best compares with their best haul anywhere, how far in people are when they get there, how many do
+  if(opt.planets){cal.pl={};for(const p of opt.planets){const rs=(p.rows||[]).filter(r=>r.min>0&&r.v>0);if(rs.length<1)continue;
+      const fr=rs.filter(r=>r.bh>0).map(r=>r.v/r.bh).sort((a,b)=>a-b);const fac=fr.length?fr[Math.floor(fr.length/2)]:.6;
+      const mm=rs.map(r=>r.min).sort((a,b)=>a-b);const m0=mm[Math.floor(mm.length*.2)];const elig=P.filter(r=>r.min>=m0).length||1;
+      cal.pl[p.pl]={f:Math.round(clamp(fac,.05,3)*1000)/1000,m:Math.round(m0),p:Math.round(clamp(rs.length/elig,.05,1)*100)/100}}}
+  if(opt.th)cal.th=opt.th;if(opt.pq)cal.pq=opt.pq;if(opt.dnS!=null)cal.dnS=opt.dnS;if(opt.taken)cal.taken=opt.taken;if(opt.mpd)cal.mpd=opt.mpd;
+  return cal}
+
+root.RVC={capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+})(typeof window!=='undefined'?window:globalThis);
