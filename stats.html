@@ -5310,12 +5310,14 @@ function fpsMockDoc(iid,i,uid,acct,t,rnd){const D=FPS_MOCK_DEV[i%FPS_MOCK_DEV.le
    - Only what pays out stays real: weekly titles, podium weeks, record themes and World Champion count real players only.
    This page is the only place they're marked; in the game they look like everyone else. */
 S.rv={ld:false,err:null,cfg:null,busy:false,cal:'',q:'',ed:null,show:40,pv:'level',pvRows:null,pvBusy:false,pvErr:'',up:false,rampN:25,rampD:3,rate:1.5};
-PAGE.rivals={sec:'players',n:'Rivals',ic:'users'};SEC.players.pages.push(['rivals','Rivals','users']);
+{const sec={k:'rivals',n:'Rivals',ic:'users',pages:[['rivals','Rivals','users']]};const i=SECTIONS.findIndex(s=>s.k==='inbox');SECTIONS.splice(i<0?SECTIONS.length:i,0,sec);SEC.rivals=sec;PAGE.rivals={sec:'rivals',n:'Rivals',ic:'users'}}
 const RV_PV=[['level','Level','lb','xp'],['week','This week','lbw','wg'],['credits','Credits','lb','cr'],['svw','Survival (week)','svw','sv'],['sva','Survival record','sva','sv'],['ota','Overtime record','ota','ov'],['wha','World: Hauler','world','ha'],['wxp','World: XP this week','worldw','wxp']];
 function rvCfg(){return S.rv.cfg}
 function rvNow(){return Date.now()}
-async function rvLoad(){const R=S.rv;R.err=null;try{const d=await DB.get('config/pop');R.cfg=d||{on:false,seed:'of'+Math.floor(Math.random()*1e9).toString(36),segs:[],ov:{}};R.ld=true}catch(e){R.err=e;R.ld=true}soonRender()}
-async function rvSave(msg){const R=S.rv;if(!R.cfg)return;R.busy=true;soonRender();try{await DB.set('config/pop',R.cfg);if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
+function rvNew(){return {on:false,seed:'of'+Math.floor(Math.random()*1e9).toString(36),segs:[],ov:{}}}
+async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=await DB.get('config/pop');R.cfg=d||rvNew();R.ld=true}
+  catch(e){if(e&&e.code==='permission-denied'){R.noRules=true;R.cfg=rvNew()}else R.err=e;R.ld=true}soonRender()}
+async function rvSave(msg){const R=S.rv;if(!R.cfg)return;if(R.noRules){toast('Can\'t save yet: publish the Firestore rules for 1.25.8 first (Game updates → Firestore rules)','err');return}R.busy=true;soonRender();try{await DB.set('config/pop',R.cfg);if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
 function rvBots(t){const c=rvCfg();try{RVC.cs=[CS1.length,CS2.length]}catch(e){}return c?RVC.gen(c,t||rvNow()):[]}
 function rvLook(b){const c=rvCfg();return RVC.look(c,c&&c.cal,b)}
 function rvName(b){const L=rvLook(b);return L.dn||csName(L.c1,L.c2,L.n)||'Commander'}
@@ -5327,6 +5329,7 @@ function rvField(label,inner,small){return '<label class="rvF"><span>'+label+(sm
 VIEWS.rivals=()=>{const R=S.rv;let h=head('Rivals','Extra players on the game\'s boards (game 1.25.8 and newer). They join over time, play about an hour a day, and climb like real players do. Only this page marks them.');
   if(!R.ld){rvLoad();return h+'<div class="load">Loading…</div>'}
   if(R.err)return h+'<div class="card errc"><b>Couldn\'t load config/pop</b><p class="sub">'+(R.err&&R.err.code==='permission-denied'?'The Firestore rules for game 1.25.8 aren\'t published yet. Copy them from Game updates → Firestore rules into the Firebase console, then reload.':esc(fsErr(R.err)))+'</p></div>';
+  if(R.noRules)h+='<div class="banner" role="note">'+ic('bolt')+'<div><b>Look around: nothing saves yet.</b> The Firestore rules for game 1.25.8 aren\'t published. Copy them from Game updates → Firestore rules into the Firebase console, then reload.</div></div>';
   const c=RVC.cfgOf(R.cfg),t=rvNow();const all=rvBots(t+14*DAY);const here=all.filter(b=>b.born<=t),soon=all.filter(b=>b.born>t);
   const playing=here.filter(b=>RVC.playing(c,b,t)).length,stopped=here.filter(b=>RVC.quit(c,b,t)).length;
   // switch and the headline numbers
