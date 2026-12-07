@@ -18,10 +18,10 @@ const RV_FAM=[['lb','Level & Credits'],['lbw','This week'],['sal','Salvage'],['w
 const RV_WR=[['xp','Commander Level'],['cr','Credits'],['gv','Galaxy Value'],['pr','Prestige'],['mi','Miner'],['as','Rock Smasher'],['me','Meteor Catcher'],['sh','Shiny Hunter'],['bf','Booster Finder'],['ct','Contractor'],['co','Colonizer'],['re','Relic Hunter'],['rv','Rover Pilot'],['sm','Smelter'],['cf','Crafter'],['fg','Forge Master'],['dy','Dedicated'],['cl','Collector'],['sv','Survival'],['ot','Overtime'],['dd','Deep Diver'],['rb','Rock Breaker'],['hu','Hunter'],['ha','Hauler'],['bh','Big Haul'],['cb','Combo King']];
 function rvNow(){return Date.now()}
 function rvNew(){return {on:false,seed:'of'+Math.floor(Math.random()*1e9).toString(36),segs:[],ov:{},man:[],tiers:{}}}
-async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=await DB.get('config/pop');R.cfg=d||rvNew();R.ld=true}
+async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=RVC.unpack(await DB.get('config/pop'));R.cfg=d||rvNew();R.ld=true}
   catch(e){if(e&&e.code==='permission-denied'){R.noRules=true;R.cfg=rvNew()}else R.err=e;R.ld=true}soonRender()}
 async function rvSave(msg){const R=S.rv;if(!R.cfg)return;rvVwPush();if(R.noRules){toast('Shown on the boards here, but not saved: publish the Firestore rules for 1.25.8 first','warn');soonRender();return}
-  R.busy=true;soonRender();try{await DB.set('config/pop',R.cfg);if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
+  R.busy=true;soonRender();try{await DB.set('config/pop',RVC.pack(JSON.parse(JSON.stringify(R.cfg))));if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
 function rvC(){return RVC.cfgOf(S.rv.cfg)}
 function rvBots(t){try{RVC.cs=[CS1.length,CS2.length]}catch(e){}return S.rv.cfg?RVC.gen(S.rv.cfg,t||rvNow()):[]}
 function rvLook(b){const c=S.rv.cfg;return RVC.look(c,c&&c.cal,b)}
@@ -139,14 +139,14 @@ async function rvVwData(){const t=rvNow(),wk=RVC.weekOf(t);const db={};const V=S
   const got=await Promise.all(cols.map(c=>rvReadAll(c).catch(()=>[])));got.forEach((L,i)=>L.forEach(x=>{db[cols[i]+'/'+x.id]=x.data}));
   try{(await rvReadAll('lbm')).forEach(x=>{db['lbm/'+x.id]=x.data})}catch(e){}
   for(const g of Object.keys(V.planets)){(V.planets[g]||[]).forEach(x=>{db['qsp/'+g+'/best/'+x.id]=x.data})}
-  db['config/pop']=Object.assign(JSON.parse(JSON.stringify(S.rv.cfg)),{on:true});return db}
+  db['config/pop']=RVC.pack(Object.assign(JSON.parse(JSON.stringify(S.rv.cfg)),{on:true}));return db}
 let rvVwBusy=false;
 async function rvVwLoad(){const W=rvFrame();if(!W||!W.__vw.ready()||rvVwBusy)return;rvVwBusy=true;rvVwSt('Reading the boards…');
   try{const V=S.rv.vw;if(V.b==='planet'&&!V.planets[V.g])V.planets[V.g]=await DB.query('qsp/'+V.g+'/best',{limit:500}).catch(()=>[]);
     const db=await rvVwData();V.db=db;W.__vw.ahead(V.ahead||0);await W.__vw.fill(db);V.at=rvNow();rvVwShow();rvVwSt('')}catch(e){rvVwSt('Couldn\'t read the boards: '+fsErr(e))}finally{rvVwBusy=false}}
 function rvVwShow(){const W=rvFrame();if(!W)return;const V=S.rv.vw;try{W.__vw.board(V.b==='planet'?'planet':V.b,{k:V.k,wk:V.wk,g:V.g})}catch(e){}}
 // settings changed here: the viewer shows them at once (same boards, new settings)
-function rvVwPush(){const W=rvFrame();const V=S.rv.vw;if(!W||!V.db)return;V.db['config/pop']=Object.assign(JSON.parse(JSON.stringify(S.rv.cfg)),{on:true});W.__vw.fill(V.db).then(rvVwShow).catch(()=>{})}
+function rvVwPush(){const W=rvFrame();const V=S.rv.vw;if(!W||!V.db)return;V.db['config/pop']=RVC.pack(Object.assign(JSON.parse(JSON.stringify(S.rv.cfg)),{on:true}));W.__vw.fill(V.db).then(rvVwShow).catch(()=>{})}
 window.__rvViewerReady=()=>{rvVwLoad()};
 window.__rvPick=(uid,bot)=>{if(!bot){toast('A real player');return}S.rv.ed=uid;render();const el=document.getElementById('rvEd');if(el)try{el.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}};
 

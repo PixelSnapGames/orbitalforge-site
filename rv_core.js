@@ -254,5 +254,10 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
   if(opt.th)cal.th=opt.th;if(opt.pq)cal.pq=opt.pq;if(opt.dnS!=null)cal.dnS=opt.dnS;if(opt.taken)cal.taken=opt.taken;if(opt.mpd)cal.mpd=opt.mpd;
   return cal}
 
-root.RVC={NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+// config/pop as stored: Firestore takes no lists inside lists (the learned curves, checkpoints) and no undefined, so the
+// settings go in as one JSON text (j). unpack() also takes the plain object (the Command Center's board viewer, old docs).
+function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
+function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
+
+root.RVC={pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);

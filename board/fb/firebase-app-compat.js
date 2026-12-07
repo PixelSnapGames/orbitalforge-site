@@ -11,12 +11,17 @@
   function fix(v){if(v===SERVER)return Timestamp.now();if(v&&typeof v==='object'&&!(v instanceof Timestamp)&&!Array.isArray(v)){const o={};for(const k in v)o[k]=fix(v[k]);return o}if(Array.isArray(v))return v.map(fix);return v}
   function clone(v){if(v instanceof Timestamp)return v;if(Array.isArray(v))return v.map(clone);if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=clone(v[k]);return o}return v}
   function docSnap(path){const d=DATA[path];const id=path.split('/').pop();return {id,exists:d!==undefined,ref:new DocRef(path),metadata:{fromCache:false,hasPendingWrites:false},data:()=>d===undefined?undefined:clone(d),get:f=>d&&d[f]}}
+  // what Firestore refuses: undefined, lists inside lists, over 1 MiB (thrown at once, as the real SDK does)
+  function bad(path,m){const e=new Error(m+' ('+path+')');e.code='invalid-argument';e.name='FirebaseError';(window.__fdbBad=window.__fdbBad||[]).push(path+': '+m);return e}
+  function check(path,d){(function walk(v,inArr){if(v===undefined)throw bad(path,'Unsupported field value: undefined');if(v===SERVER||v instanceof Timestamp)return;
+      if(Array.isArray(v)){if(inArr)throw bad(path,'Nested arrays are not supported');v.forEach(x=>walk(x,true))}else if(v&&typeof v==='object')Object.keys(v).forEach(k=>walk(v[k],false))})(d,false);
+    let n=0;try{n=JSON.stringify(d).length}catch(e){}if(n>1040000)throw bad(path,'Document too big')}
   class DocRef{constructor(p){this.path=p;this.id=p.split('/').pop()}
     get parent(){return new Query(this.path.split('/').slice(0,-1).join('/'),[])}
     collection(s){return new Query(this.path+'/'+s,[])}
     get(){LOG.push(['get',this.path]);return Promise.resolve(docSnap(this.path))}
-    set(data,opt){const d=fix(data);DATA[this.path]=opt&&opt.merge?Object.assign({},DATA[this.path]||{},d):d;LOG.push(['set',this.path]);return Promise.resolve()}
-    update(data){if(DATA[this.path]===undefined)return Promise.reject(Object.assign(new Error('not found'),{code:'not-found'}));Object.assign(DATA[this.path],fix(data));return Promise.resolve()}
+    set(data,opt){check(this.path,data);const d=fix(data);DATA[this.path]=opt&&opt.merge?Object.assign({},DATA[this.path]||{},d):d;LOG.push(['set',this.path]);return Promise.resolve()}
+    update(data){check(this.path,data);if(DATA[this.path]===undefined)return Promise.reject(Object.assign(new Error('not found'),{code:'not-found'}));Object.assign(DATA[this.path],fix(data));return Promise.resolve()}
     delete(){delete DATA[this.path];return Promise.resolve()}
     onSnapshot(a,b){const cb=typeof a==='function'?a:b;setTimeout(()=>{try{cb(docSnap(this.path))}catch(e){}},0);return ()=>{}}
     isEqual(o){return o&&o.path===this.path}}
