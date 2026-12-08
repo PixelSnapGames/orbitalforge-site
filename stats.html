@@ -3301,7 +3301,7 @@ VIEWS.home=()=>{const t=Date.now();let h='';
       +'<div class="hmain"><div class="hbig">'+nf(T.n)+'</div><div class="hcap">players today<br><span class="sub">Yesterday: <b>'+nf(T.yN)+'</b> · the day resets at '+esc(resetTime())+'</span></div></div>'
       +'<div class="hgrid">'+hst('sparkle','New',nf(T.nw),'first time today')+hst('refresh','Returning',nf(T.ret),'played before today')+hst('clock','Min / player',T.mpp,'today so far')
       +hst('up',T.lv?'On v'+esc(T.lv):'Latest version',T.n?Math.round(T.onL/T.n*100)+'%':'–',T.onL+' of '+T.n)+'</div>'
-      +'<div class="hfoot"><span class="ht">'+(T.yNew?'Yesterday\'s new players back today: <b>'+T.back+' of '+T.yNew+'</b> ('+Math.round(T.back/T.yNew*100)+'%) so far':'')+'</span>'+'<button class="btn sm sec" data-tab="stats">'+ic('chart')+'All stats</button></div></div>'}
+      +'<div class="hfoot"><span class="ht">'+(T.yNew?'Yesterday\'s new players back today: <b>'+T.back+' of '+T.yNew+'</b> ('+Math.round(T.back/T.yNew*100)+'%) so far':'')+(()=>{const n=(S.playsLab||[]).filter(p=>p.day===dstr(Date.now())).length;return n?'<br>Left out: <b>'+n+'</b> Google Play test robot'+(n>1?'s':'')+' today':''})()+'</span>'+'<button class="btn sm sec" data-tab="stats">'+ic('chart')+'All stats</button></div></div>'}
   else h+='<div class="hero">'+(secState('plays')||'<div class="load">Loading…</div>')+'</div>';
   h+='<div class="home2"><div>';
   // what needs you
@@ -3858,6 +3858,11 @@ function plcPut(o){try{localStorage.setItem(PLC,JSON.stringify(o))}catch(e){try{
   {const r=await DB.query('plays',{where:[['day','>=',from],['day','<=',dstr(Date.now()+DAY)]]});const o={v:1,up:0,docs:{}};r.forEach(x=>{o.docs[x.id]=x.data;o.up=Math.max(o.up,+x.data.up||0)});
     if(!o.up)o.up=Date.now()-HOUR;plcPut(o);S.plays=Object.values(o.docs);S.plRead=r.length;S.plCached=0}}}
 
+// Google Play's test robots (game 1.25.9+): every build uploaded is installed on a few Google test devices and played by a
+// robot for a few minutes (the pre-launch report). The game marks their check-ins ("-lab" after the version); they are left
+// out of every number here, and the home card says how many.
+function isLabPlay(p){return /-lab$/.test(String(p&&p.v||''))}
+{const p1=LOAD.plays;LOAD.plays=async function(){const r=await p1.apply(this,arguments);const all=S.plays||[];S.playsLab=all.filter(isLabPlay);S.plays=all.filter(p=>!isLabPlay(p));return r}}
 /* Profiles: who came back today. Back from yesterday: played yesterday and today. First return: their first day
    was yesterday and they came back today. UTC days, like the Players page. The list normally holds only the 40 most
    recent players, so these filters read everyone who saved since today began and match them to the check-ins. */
