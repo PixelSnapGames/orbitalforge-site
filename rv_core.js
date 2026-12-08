@@ -103,21 +103,23 @@ function segKey(s){return s.id||('s'+s.t0)}
 function segWeekN(s,ws){let v=Math.max(0,+s.n||0);if(Array.isArray(s.nc))for(const c of s.nc)if(c&&c[0]<=ws)v=Math.max(0,+c[1]||0);return v}
 function mixPick(mix,k){const L=Object.entries(mix||{}).filter(([,v])=>(+v||0)>0);if(!L.length)return null;const sum=L.reduce((a,[,v])=>a+(+v),0);let u=rnd(k,'tier')*sum;for(const [id,v] of L){u-=+v;if(u<=0)return id}return L[L.length-1][0]}
 function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];const SM={};for(const s of S)SM[segKey(s)]=s;
+  // (Dec 7: Join now) a rival brought forward joins then instead of at its turn
+  const jt=(key,i,t)=>{const o=C.ov[uidOf(C.seed+'|'+key+'|'+i)];return o&&o.at>0&&o.at<t?+o.at:t};
   for(let si=0;si<S.length;si++){const s=S[si];if(s.del)continue;const end=segEnd(S,si);const key=segKey(s);
     if(s.k==='ramp'){const n=Math.max(0,Math.min(1000,s.n|0)),d=Math.max(.05,+s.d||2);
       // the kinds in this group, in a shuffled order (the same on every phone)
       let sg=s;if(s.mix){const L=[];for(const [k,c] of Object.entries(s.mix))for(let j=0;j<(c|0);j++)L.push(k);
         const T=L.map((k,j)=>({k,r:rnd(key,'mx',j)})).sort((a,b)=>a.r-b.r).map(x=>x.k);sg=Object.assign({},s,{tiers:T})}
-      for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,sg))}}
+      for(let i=0;i<n;i++){const t0=s.t0+rnd(key,i,'t')*d*DAY;let t=dStart(dIdx(t0))+hourOf(key+'|'+i)*HOUR;if(t<s.t0)t+=DAY;const tj=jt(key,i,t);if(t<end&&tj<=until)out.push(mk(C,key,i,tj,null,sg))}}
     else if(s.k==='week'){const g=+s.g||0;let i=0;
-      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until)break;const n=Math.max(0,Math.round(segWeekN(s,ws)*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
-        for(let j=0;j<n;j++,i++){let t=ws+rnd(key,i,'t')*7*DAY;t=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(t<ws)t+=DAY;if(t<end&&t<=until)out.push(mk(C,key,i,t,null,s))}}}
+      for(let w=0;w<520;w++){const ws=s.t0+w*7*DAY;if(ws>=end||ws>until+8*DAY)break;const n=Math.max(0,Math.round(segWeekN(s,ws)*Math.pow(1+g,w)*(.8+.4*rnd(key,'wn',w))));
+        for(let j=0;j<n;j++,i++){let t=ws+rnd(key,i,'t')*7*DAY;t=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(t<ws)t+=DAY;const tj=jt(key,i,t);if(t<end&&tj<=until)out.push(mk(C,key,i,tj,null,s))}}}
     else if(s.k==='flow'){const r=Math.max(0,+s.r||0);if(!r)continue;let t=s.t0;
       for(let i=0;i<20000;i++){t+=-Math.log(1-rnd(key,i,'g')*.999)/r*DAY;if(t>=end||t>until)break;let tt=dStart(dIdx(t))+hourOf(key+'|'+i)*HOUR;if(tt<s.t0)tt+=DAY;
-        if(tt<end&&tt<=until)out.push(mk(C,key,i,tt,null,s))}}}
+        const tj=jt(key,i,tt);if(tt<end&&tj<=until)out.push(mk(C,key,i,tj,null,s))}}}
   out.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));
   const L=out.slice(0,Math.max(0,C.max|0));
-  for(const m of C.man)if(m&&m.id&&m.born<=until)L.push(mk(C,'man',m.id,m.born,m));
+  for(const m of C.man)if(m&&m.id&&m.born<=until)L.push(mk(C,m.c||'man',m.id,m.born,m));
   L.sort((a,b)=>a.born-b.born||(a.id<b.id?-1:1));nameAll(C,L);
   const res=[];
   for(const b of L){const o=C.ov[b.id]||{};if(o.del)continue;if(o.tier&&C.tiers[o.tier])b.tier=o.tier;if(!C.tiers[b.tier])b.tier=tierPick(C,b.id);shape(C,b);
@@ -125,8 +127,8 @@ function gen(cfg,until){const C=cfgOf(cfg);const S=segsOf(C);const out=[];const 
     if(o.wdOff)b.wd=[1,1,1,1,1,1,1];if(o.sp!=null)b.sp=Math.max(0,+o.sp);if(o.days&&typeof o.days==='object')b.days=o.days;if(Array.isArray(o.ck))b.ck=o.ck.slice().sort((x,y)=>x[0]-y[0]);
     if(o.pause)b.stop=+o.pause;if(o.life!=null)b.life=+o.life;if(o.n)b.n=String(o.n).slice(0,16);if(o.th!=null)b.th=o.th;if(o.pq!=null)b.pq=o.pq;
     if(o.hide)b.hide=o.hide;if(o.noRec)b.noRec=1;
-    const sg=SM[b.key];if(sg){if(sg.sp!=null&&+sg.sp>=0)b.sp*=+sg.sp;if(sg.pause>0&&!(b.stop&&b.stop<sg.pause))b.stop=+sg.pause}
-    b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
+    const sg=SM[b.key];if(sg){if(sg.sp!=null&&+sg.sp>=0)b.sp*=+sg.sp;if(sg.pause>0&&!(b.stop&&b.stop<sg.pause))b.stop=+sg.pause;if(sg.rules)b.ru=sg.rules}
+    b.sig=[b.tier,b.mpd,b.skip,b.sp,b.wd.join(','),JSON.stringify(b.days),b.stop||0,b.life,b.hs,JSON.stringify(b.ru&&{big:b.ru.big,brk:b.ru.brk}||0),C.mj,C.sp,(C.wd||[]).join(','),JSON.stringify(C.days||{})].join('|');res.push(b)}
   return res}
 
 /* ---------- when they play ---------- */
@@ -136,7 +138,12 @@ function dayOf(C,b,d){const d0=dIdx(b.born);if(d<d0)return null;if(b.stop&&dStar
   const set=b.days&&b.days[dKey(d)];if(set!=null&&!(+set>0))return null;
   if(set==null&&rnd(b.id,'d',d,'sk')<b.skip)return null;
   const all=C.days&&C.days[dKey(d)];if(all!=null&&!(+all>0))return null;
-  let m=b.mpd*(1+(rnd(b.id,'d',d,'j')*2-1)*C.mj)*(set!=null?+set:(b.wd[wdOf(d)]??1))*(b.sp??1)*(+C.sp>=0?+C.sp:1)*(all!=null?+all:((C.wd&&C.wd[wdOf(d)])??1));m=clamp(m,0,900);if(!(m>=1))return null;
+  // a campaign's rules, from the day each was switched on (a day the Command Center set wins): breaks, big days
+  let rm=1;const ru=b.ru;if(ru&&set==null){const s0=dStart(d);const K=ru.brk;
+    if(K&&K.on&&s0>=(+K.since||0)){const lo=Math.max(1,(K.d&&+K.d[0])||2),hi=Math.max(lo,(K.d&&+K.d[1])||5);
+      for(const w of [Math.floor(d/7)-1,Math.floor(d/7)]){if(rnd(b.id,'brk',w)>=(+K.p||0))continue;const st=w*7+Math.floor(rnd(b.id,'brkS',w)*7),L=Math.round(lo+rnd(b.id,'brkL',w)*(hi-lo));if(d>=st&&d<st+L&&dStart(st)>=(+K.since||0))return null}}
+    const Bg=ru.big;if(Bg&&Bg.on&&s0>=(+Bg.since||0)&&rnd(b.id,'big',d)<(+Bg.p||0))rm=Math.max(0,Math.min(10,+Bg.m||3))}
+  let m=rm*b.mpd*(1+(rnd(b.id,'d',d,'j')*2-1)*C.mj)*(set!=null?+set:(b.wd[wdOf(d)]??1))*(b.sp??1)*(+C.sp>=0?+C.sp:1)*(all!=null?+all:((C.wd&&C.wd[wdOf(d)])??1));m=clamp(m,0,900);if(!(m>=1))return null;
   const f=.3+rnd(b.id,'d',d,'f')*.3;const s0=dStart(d);const a=s0+b.h1*HOUR+(rnd(b.id,'d',d,'o1')*2-1)*45*MIN,c=s0+b.h2*HOUR+(rnd(b.id,'d',d,'o2')*2-1)*60*MIN;
   return [[a,m*f],[c,m*(1-f)]]}
 function sesMin(s,b,t){let m=0;for(const [a,len] of s){if(a<b.born)continue;m+=clamp((t-a)/MIN,0,len)}return m}
@@ -221,7 +228,28 @@ function entry(cfg,cal,b,col,t,rec,cap){const C=cfgOf(cfg);if(t<b.born)return nu
 function recKey(col,f){if(/^qsp\/\d+\/best$/.test(col))return 'qsp'+col.split('/')[1];if(col==='sva')return 'sv';if(col==='ota')return 'ot';if(col==='lb'||col==='world')return f;return null}
 function recField(key){return /^qsp/.test(key)?'v':key==='sv'?'sv':key==='ot'?'ov':key}
 // mem: {v: the top real number, at: since when, r:[{i: id, v, at, lv?, pr?}]}. Returns the record due now (or null).
-function recDue(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC||!RC.on||NOREC[key]||!top||!(top.v>0)||!mem)return null;
+function recDue(cfg,bots,key,top,mem,t,all){return recRun(cfg,bots,key,top,mem,t,all)||recStag(cfg,bots,key,top,mem,t)}
+// (Dec 7, Joe: "have a chance of this specific player beating up to 4 records that they are within 10% of") A campaign's
+// Record runs: each day (from when it was switched on) a chance one of its rivals, picked by a fixed draw, goes on a run:
+// every record they're within W% of (one wave in Survival, one for prestige and the other small counts) falls to them by
+// a little, up to N of them (counted on every board this phone knows). The same on every phone.
+function recRun(cfg,bots,key,top,mem,t,all){if(NOREC[key]||!top||!(top.v>0)||!mem||!cfg||!cfg.cal)return null;const C=cfgOf(cfg);const cal=cfg.cal;
+  const R=recOk(mem.r);const cur=Math.max(top.v,R.reduce((a,x)=>Math.max(a,x.v||0),0));const cap=C.rec&&C.rec.cap!=null?+C.rec.cap:.08;
+  for(const s of segsOf(C)){const ru=s.rules&&s.rules.rec;if(!ru||!ru.on||s.del)continue;const k0=segKey(s);
+    const p=Math.max(0,Math.min(1,+ru.p||0)),N=Math.max(1,Math.min(20,(ru.n|0)||4)),Wn=Math.max(0,Math.min(.5,ru.w!=null?+ru.w:.1)),bb=Array.isArray(ru.b)?ru.b:[.01,.04];const since=+ru.since||0;
+    const d1=dIdx(t),d0=Math.max(dIdx(Math.max(since,s.t0)),d1-6);
+    for(let d=d0;d<=d1;d++){if(rnd(k0,'rc',d)>=p)continue;const te=dStart(d)+(15+rnd(k0,'rch',d)*8)*HOUR;if(te>t||te<since)continue;const eid=k0+':'+d;
+      if(R.some(x=>x.e===eid))continue;
+      let got=0;if(all)for(const kk in all){const m=all[kk];if(m&&m.r)for(const x of recOk(m.r))if(x.e===eid)got++}if(got>=N)continue;
+      const L=bots.filter(x=>x.key===k0&&!x.noRec&&x.born+DAY<=te&&!quit(C,x,te)).sort((a,c)=>a.id<c.id?-1:1);if(!L.length)continue;
+      const who=L[Math.floor(rnd(k0,'rcw',d)*L.length)];const v0=natVal(C,cal,who,key,te);
+      const near=key==='sv'?Math.floor(v0/1e5)>=Math.floor(top.v/1e5)-1:SMALL[key]?v0>=top.v-1:v0>=top.v*(1-Wn);if(!near)continue;
+      const b=bb[0]+rnd(eid,key,'b')*Math.max(0,(bb[1]||bb[0])-bb[0]);let v;
+      if(key==='sv'){const w=Math.floor(cur/1e5),s2=cur%1e5;const ns=s2+Math.max(4,Math.round(s2*b));v=ns<100000?w*1e5+ns:(w+1)*1e5+30;if(Math.floor(v/1e5)>Math.floor(top.v/1e5)+1)continue}
+      else if(SMALL[key]){v=Math.floor(cur)+1;if(v>top.v+2)continue}else{v=Math.max(Math.floor(cur)+1,Math.ceil(cur*(1+b)));if(v>top.v*(1+cap))continue}
+      const o={i:who.id,v,at:te,k:2,e:eid};if(key==='xp'&&top.lv)o.lv=top.lv;if(key==='xp'&&top.pr!=null)o.pr=top.pr;return o}}
+  return null}
+function recStag(cfg,bots,key,top,mem,t){const C=cfgOf(cfg);const RC=C.rec;if(!RC||!RC.on||NOREC[key]||!top||!(top.v>0)||!mem)return null;
   const R=recOk(mem.r);const best=R.reduce((a,x)=>Math.max(a,x.v||0),0);const cur=Math.max(top.v,best);
   const last=Math.max(mem.at||t,R.reduce((a,x)=>Math.max(a,x.at||0),0));
   const wait=(RC.d[0]+rnd(key,last,'w')*Math.max(0,RC.d[1]-RC.d[0]))*DAY;if(t<last+wait)return null;
@@ -284,5 +312,5 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
 function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
 function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
 
-root.RVC={segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={recRun,recStag,segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
