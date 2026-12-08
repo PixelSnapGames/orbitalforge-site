@@ -1150,7 +1150,9 @@ const LV_PATHS=[
   // hunters' strength, how many hunters, crystal bonus a minute, the bonus's top); % a kill (Upgrade Key, relic)
   [/^sal\.(time|otwait|otloot)$/,'time'],[/^sal\.(otrare|otfoes|othorde|otbonus|otmax|holdgrow|wlvx|repx)$/,'x'],[/^sal\.(otkeys|otrelics|repdrop)$/,'pct'],
   [new RegExp('^salup\\.'+LV_ID+'\\.cost$'),'cost'],[new RegExp('^salup\\.'+LV_ID+'\\.grow$'),'grow'],[new RegExp('^salup\\.'+LV_ID+'\\.max$'),'max'],
-  [new RegExp('^salw\\.'+LV_ID+'\\.price$'),'cost'],[/^saltier\.([1-9]|10)\.mult$/,'x']];
+  [new RegExp('^salw\\.'+LV_ID+'\\.price$'),'cost'],[/^saltier\.([1-9]|10)\.mult$/,'x'],
+  // 1.25.9: Mastery (older games don't know these and leave them out)
+  [/^mp\.(retro|cost|pt|sm|keep|sal)$/,'x'],[/^mp\.first$/,'amt'],[/^mp\.(step|grow)$/,'grow'],[/^mp\.relic$/,'cost']];
 // a room's effect stays sensible at every level: one that makes things cheaper or faster ("d") never reaches 5% or below 0
 function lvRoomOk(t,base,per,max){base=+base;per=+per;max=+max;if(!(base>=.05))return false;return t==='m'||base-per*Math.max(0,max-1)>=.05}
 function lvKindOf(path){if(typeof path!=='string'||path.length>140||/(^|\.)(__proto__|prototype|constructor)(\.|$)/.test(path))return null;for(const [re,k] of LV_PATHS)if(re.test(path))return k;return null}
