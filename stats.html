@@ -3863,6 +3863,30 @@ function plcPut(o){try{localStorage.setItem(PLC,JSON.stringify(o))}catch(e){try{
 // out of every number here, and the home card says how many.
 function isLabPlay(p){return /-lab$/.test(String(p&&p.v||''))}
 {const p1=LOAD.plays;LOAD.plays=async function(){const r=await p1.apply(this,arguments);const all=S.plays||[];S.playsLab=all.filter(isLabPlay);S.plays=all.filter(p=>!isLabPlay(p));return r}}
+/* Google Play's test robots, found from the numbers too (Joe, Dec 10: 51 "new players" with ads off). Game 1.25.9's own
+   check missed them, so: a brand-new player who played on one day only, for 30 minutes or less, on a version nobody could
+   get from Google Play yet, is one of Google's test devices. A version counts as out on Google Play from the first day
+   3 players who started earlier played it, or one of its new players came back on a later day. Only a version newer than
+   everything already out counts (someone on an old game is a real player). Their check-ins join the "-lab" ones: left out
+   of every number, counted on the home card; their saves are hidden from the Players list. */
+function vcmp(a,b){const A=String(a).split('.').map(n=>parseInt(n,10)||0),B=String(b).split('.').map(n=>parseInt(n,10)||0);for(let i=0;i<Math.max(A.length,B.length);i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0}
+function robotFind(all){const vn=v=>String(v||'').replace(/-lab$/,'');const ret={},I={};
+  for(const p of all){if(!p||!p.iid||!p.day)continue;const d0=p.d0||p.day;if(d0<p.day){const k=vn(p.v)+'|'+p.day;(ret[k]||(ret[k]=new Set())).add(p.iid)}
+    const o=I[p.iid]||(I[p.iid]={days:new Set(),first:null,d0});o.days.add(p.day);if(d0<o.d0)o.d0=d0;if(p.day===d0)o.first=p}
+  const rel={};const put=(v,d)=>{if(v&&(!rel[v]||d<rel[v]))rel[v]=d};
+  for(const k in ret)if(ret[k].size>=3){const i=k.lastIndexOf('|');put(k.slice(0,i),k.slice(i+1))}
+  for(const id in I){const o=I[id],f=o.first;if(f&&f.day===o.d0&&o.days.size>1)put(vn(f.v),f.day)}
+  const out=new Set();
+  for(const id in I){const o=I[id],f=o.first;if(!f||f.day!==o.d0||o.days.size!==1||(+f.min||0)>30)continue;const v=vn(f.v);if(!v||(rel[v]&&f.day>=rel[v]))continue;
+    let newer=true;for(const u in rel)if(rel[u]<=f.day&&vcmp(v,u)<=0){newer=false;break}
+    if(newer)out.add(id)}
+  return out}
+function robotPl(){const R=S.robots;if(!R||!R.size||!S.pl)return;const n0=S.pl.length;S.pl=S.pl.filter(x=>!(x.iid&&R.has(x.iid)));S.plRobots=(S.plRobots||0)+(n0-S.pl.length)}
+{const p2=LOAD.plays;LOAD.plays=async function(){const r=await p2.apply(this,arguments);try{const all=S.plays||[];const R=robotFind(all);
+    if(R.size){S.playsLab=(S.playsLab||[]).concat(all.filter(p=>R.has(p.iid)));S.plays=all.filter(p=>!R.has(p.iid))}
+    for(const p of S.playsLab||[])if(p&&p.iid)R.add(p.iid);S.robots=R;robotPl()}catch(e){console.warn('[CC] robots',e)}return r}}
+{const l0=plLoad;plLoad=async function(){S.plRobots=0;const r=await l0.apply(this,arguments);try{robotPl()}catch(e){}return r}}
+{const h0=plListHTML;plListHTML=function(){let h=h0.apply(this,arguments);const n=S.plRobots||0;if(n&&!(S.plQ||'').trim())h+='<p class="sub" style="margin:10px 4px 2px">'+n+' Google Play test robot'+(n>1?'s':'')+' hidden: brand-new, one day, on a version that wasn\'t on Google Play yet.</p>';return h}}
 /* Profiles: who came back today. Back from yesterday: played yesterday and today. First return: their first day
    was yesterday and they came back today. UTC days, like the Players page. The list normally holds only the 40 most
    recent players, so these filters read everyone who saved since today began and match them to the check-ins. */
