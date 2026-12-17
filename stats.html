@@ -5359,8 +5359,11 @@ function rvNew(){return {on:false,seed:'of'+Math.floor(Math.random()*1e9).toStri
 function rvMigrate(c){if(!c||!Array.isArray(c.segs))return;const L=c.segs.filter(x=>x&&x.t0>0).sort((a,b)=>a.t0-b.t0);let nr=0,nw=0;
   for(let i=0;i<L.length;i++){const x=L[i];if(x.co)continue;let nx=null;for(let j=i+1;j<L.length;j++)if(!L[j].co){nx=L[j];break}
     if(nx&&!(x.stop>0&&x.stop<=nx.t0))x.stop=nx.t0;if(!x.id)x.id=RVC.segKey(x);x.co=1;if(!x.name)x.name=x.k==='ramp'?(nr++?'Wave '+(nr):'Launch wave'):x.k==='week'?(nw++?'Steady '+(nw+1):'Steady arrivals'):'Trickle'}}
-async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=RVC.unpack(await DB.get('config/pop'));R.cfg=d||rvNew();rvMigrate(R.cfg);R.ld=true}
-  catch(e){if(e&&e.code==='permission-denied'){R.noRules=true;R.cfg=rvNew()}else R.err=e;R.ld=true}soonRender()}
+async function rvLoad(){const R=S.rv;R.err=null;R.noRules=false;try{const d=RVC.unpack(await DB.get('config/pop'));R.cfg=d||rvNew();rvMigrate(R.cfg);R.ld=true;
+    // (Joe, Dec 17) the game stops at level 60: trim the stored level curve once, and save it, so every game shows 60 at most
+    if(R.cfg.cal&&RVC.capLv&&RVC.capLv(R.cfg.cal))R.lvFix=1}
+  catch(e){if(e&&e.code==='permission-denied'){R.noRules=true;R.cfg=rvNew()}else R.err=e;R.ld=true}
+  if(R.lvFix&&!R.noRules&&!R.err){R.lvFix=0;rvSave('Rival levels fixed: none above 60 now');return}soonRender()}
 async function rvSave(msg){const R=S.rv;if(!R.cfg)return;rvVwPush();if(R.noRules){toast('Shown on the boards here, but not saved: publish the Firestore rules for 1.25.8 first','warn');soonRender();return}
   R.cfg.hsP=0;R.cfg.hsD=[0,0];R.busy=true;soonRender();try{await DB.set('config/pop',RVC.pack(JSON.parse(JSON.stringify(R.cfg))));if(msg)toast(msg)}catch(e){toast(fsErr(e),'err')}finally{R.busy=false;soonRender()}}
 function rvC(){return RVC.cfgOf(S.rv.cfg)}

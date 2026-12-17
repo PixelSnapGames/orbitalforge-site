@@ -203,8 +203,8 @@ function entry(cfg,cal,b,col,t,rec,cap){const C=cfgOf(cfg);if(t<b.born)return nu
   if(m){wk=m[2];w0=weekStart(wk);w1=w0+7*DAY;if(t<w0||b.born>=w1)return null;t=Math.min(t,w1-1)}
   const M=mins(C,b,t);if(!(M>0))return null;const N=f=>num(C,cal,b,f,M);const R=k=>rec&&rec[k]||0;
   const xp=Math.max(Math.floor(N('xp')),R('xp'));const L=look(C,cal,b);
-  const base=Object.assign({},L,{lv:Math.max(1,Math.floor(N('lv'))),ch:b.q>.78?Math.floor(Math.max(0,(t-b.born)/(7*DAY))*(b.q-.78)*1.6):0,vt:0});
-  if(rec&&rec.lv)base.lv=Math.max(base.lv,rec.lv);
+  const base=Object.assign({},L,{lv:Math.min(LV_MAX,Math.max(1,Math.floor(N('lv')))),ch:b.q>.78?Math.floor(Math.max(0,(t-b.born)/(7*DAY))*(b.q-.78)*1.6):0,vt:0});
+  if(rec&&rec.lv)base.lv=Math.min(LV_MAX,Math.max(base.lv,rec.lv));
   const wkMin=()=>M-mins(C,b,Math.max(b.born,w0));
   const svOf=(u)=>{const sw=Math.floor(N('sw')*u);if(sw<1)return null;const ss=Math.max(1,Math.floor(N('ss')*(.85+.15*u)));return {sw:Math.min(400,sw),ss:Math.min(86400,ss)}};
   if(col==='lb'){const K=(k,v)=>Math.max(capOf(cap,b,k,v),R(k));const pr=K('pr',Math.floor(N('pr')));return Object.assign(base,{xp:K('xp',Math.floor(N('xp'))),cr:K('cr',Math.floor(N('cr'))),pr,gv:Number(Math.max(1,N('gv')).toPrecision(3))})}
@@ -286,6 +286,14 @@ function recFor(map,id,col){const m=map&&map[id];if(!m)return null;if(/^qsp\/\d+
 
 /* ---------- what the Command Center learns from real players ---------- */
 // rows: [{min: minutes played, f:{xp,cr,...}}], plus planets [{pl, rows:[{min, v, bh}]}], th/pq counts, names
+/* (Joe, Dec 17: rivals at "Prestige 2, level 71"; the game stops at level 60.) The level curve can never give more than 60:
+   the best rivals (skill up to .985) get up to 1.21x the curve's top fifth, and past the curve's last point it kept
+   climbing. capLv trims the stored curve (so games already out there show 60 at most too) and flattens its end. */
+const LV_MAX=60,LV_TOP=Math.floor((LV_MAX/(1+(.985-.9)*2.5))*100)/100-.05;
+function capLv(cal){const F=cal&&cal.f&&cal.f.lv;if(!Array.isArray(F)||!F.length)return false;let ch=false;
+  for(const v of F){if(!Array.isArray(v))continue;for(let k=0;k<v.length;k++){const lim=k>=4?LV_TOP:LV_MAX;if(v[k]>lim){v[k]=lim;ch=true}}}
+  const n=F.length-1;if(n>=1&&Array.isArray(F[n])&&Array.isArray(F[n-1])&&F[n].some((x,k)=>x!==F[n-1][k])){F[n-1]=F[n].slice();ch=true}
+  return ch}
 function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P.length<3)return null;
   const ms=P.map(r=>r.min).sort((a,b)=>a-b);const lo=Math.max(5,ms[0]),hi=Math.max(lo*4,ms[ms.length-1]*1.15);const NB=16;const x=[];
   for(let i=0;i<NB;i++)x.push(Math.round(Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*i/(NB-1))));
@@ -305,12 +313,12 @@ function calibrate(rows,opt){opt=opt||{};const P=rows.filter(r=>r&&r.min>0);if(P
       cal.pl[p.pl]={f:Math.round(clamp(fac,.05,3)*1000)/1000,m:Math.round(m0),p:Math.round(clamp(rs.length/elig,.05,1)*100)/100}}}
   if(opt.top)cal.top=opt.top;
   if(opt.th)cal.th=opt.th;if(opt.pq)cal.pq=opt.pq;if(opt.dnS!=null)cal.dnS=opt.dnS;if(opt.taken)cal.taken=opt.taken;if(opt.mpd)cal.mpd=opt.mpd;
-  return cal}
+  capLv(cal);return cal}
 
 // config/pop as stored: Firestore takes no lists inside lists (the learned curves, checkpoints) and no undefined, so the
 // settings go in as one JSON text (j). unpack() also takes the plain object (the Command Center's board viewer, old docs).
 function pack(cfg){return {j:JSON.stringify(cfg||{}),on:!!(cfg&&cfg.on),up:Date.now(),fmt:2}}
 function unpack(d){if(!d)return null;if(typeof d.j==='string'){try{const o=JSON.parse(d.j);return o&&typeof o==='object'?o:null}catch(e){return null}}return d}
 
-root.RVC={recRun,recStag,segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,cs:null};
+root.RVC={recRun,recStag,segEnd,segKey,segWeekN,mixPick,recOk,natVal,nearAt,pack,unpack,NAMES,nfold,nameList,famOf,TIERS,dIdx,dStart,wdOf,dKey,capOf,DAY,HOUR,MIN,DEF,WF,WW,h32,rnd,uidOf,cfgOf,gen,mins,days,playing,quit,cv,num,look,entry,weekStart,weekOf,recKey,recField,recDue,recMap,recFor,calibrate,makeName,okName,capLv,LV_MAX,cs:null};
 })(typeof window!=='undefined'?window:globalThis);
